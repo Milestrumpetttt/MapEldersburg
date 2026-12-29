@@ -1,1 +1,836 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MapEldersburg</title><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><style>*{box-sizing:border-box}body{margin:0;background:#152720;color:#fff;font:15px system-ui}header{height:70px;display:flex;align-items:center;gap:12px;padding:12px 20px}header b{font-size:24px}small{color:#b4c9bd}#map{position:absolute;inset:70px 0 116px}footer{position:absolute;bottom:0;width:100%;padding:12px 20px;height:116px}button,select{background:#284638;color:white;border:1px solid #698477;border-radius:8px;padding:8px}a{color:#8ee6ad}input{width:100%;accent-color:#8ee6ad}.leaflet-popup-content a{color:#17643c}@media(max-width:600px){header{padding:8px;gap:6px}header b{font-size:17px}header small{display:none}select{max-width:125px}}#history{position:absolute;z-index:900;right:12px;top:82px;bottom:128px;width:min(350px,88vw);overflow:auto;background:#152720;color:white;padding:20px;border-radius:12px;box-shadow:0 8px 30px #0006}#history h2{margin:8px 0}#history p{line-height:1.5}.action{display:block;padding:12px;background:#284638;border-radius:8px}.hint{font-size:13px;color:#b4c9bd}#close{float:right}#search{width:140px;background:#284638;color:white;border:1px solid #698477;border-radius:8px;padding:8px}@media(max-width:600px){#search{width:90px}#history{top:125px;bottom:130px}header{flex-wrap:wrap;height:110px}#map{top:110px}}#library{position:absolute;inset:70px 0 0;z-index:1200;background:#152720;overflow:auto;padding:20px}#library article{max-width:800px;margin:12px auto;padding:20px;background:#20382e;border-radius:12px;line-height:1.65}#archiveGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}#archiveGrid figure{margin:0;background:#20382e;padding:8px;border-radius:8px}#archiveGrid img{width:100%;height:160px;object-fit:cover;cursor:zoom-in}#archiveGrid figcaption{font-size:12px;overflow-wrap:anywhere}header{flex-wrap:wrap;height:auto;min-height:70px}@media(max-width:800px){#map,#library{top:125px}#history{top:135px}}</style></head><body><header><b>MED · MapEldersburg</b><small>Explore local history</small><input id="search" placeholder="Find history"><select id="places"><option value="">Landmarks</option></select><button id="journalBtn">Articles</button><button id="archiveBtn">Photos</button><button id="toggle">Street map</button></header><div id="map"></div><aside id="history" hidden><button id="close" aria-label="Close history">×</button><div id="detail"></div></aside><section id="library" hidden><button id="libraryClose">Back to map</button><h1 id="libraryTitle"></h1><div id="libraryBody"></div></section><footer><b id="year">Present day</b> · <a id="google" target="_blank" rel="noopener">Google Maps</a> · <a href="https://earthexplorer.usgs.gov/" target="_blank" rel="noopener">Historical archive</a><input id="timeline" type="range" min="0" max="7" value="7"><small id="note">Current satellite imagery. Historical archive layers are not yet connected.</small></footer><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="https://unpkg.com/esri-leaflet@3.0.15/dist/esri-leaflet.js"></script><script>const map=L.map('map').setView([39.402,-76.95],13),sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Esri, Maxar and GIS User Community',maxZoom:19}).addTo(map),street=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19});let aerial=true;document.querySelector('#toggle').onclick=function(){map.removeLayer(historic);document.querySelector('#timeline').value=1;document.querySelector('#year').textContent='Present day';map.removeLayer(aerial?sat:street);(aerial?street:sat).addTo(map);aerial=!aerial;this.textContent=aerial?'Street map':'Satellite'};const places=[["Carrolltown Mall / Eldersburg Commons",39.39741,-76.93409,"Former mall","Late 1970s: opened as an outdoor shopping center with Kmart and A&P. Later enclosed. 2009: cinema closed. 2012: Peebles closed. 2013: redevelopment announced. The site became Eldersburg Commons.",[["2013 interior photographs","https://votenomalley.blogspot.com/2013/10/inside-of-carrolltown-mall.html"],["Mall memories and store history","https://www.deadmalls.com/malls/carrolltowne_mall.html"],["Redevelopment announcement","https://www.sykesvillefire.org/apps/public/news/newsView.cfm?News_ID=495&Print=1"]]],["Carrolltowne Cinemas (former site)",39.404,-76.932,"Lost business","The three-screen cinema behind Carrolltown Center closed in December 2009.",[["2011 report","https://patch.com/maryland/eldersburg/vacancies-crime-at-seedy-carrolltown-mall-spark-concern"]]],["Eldersburg historic crossroads",39.403,-76.95,"Historic district","The junction of Routes 26 and 32 grew into a commercial crossroads with taverns, shops and a blacksmith.",[["County history","https://www.carrollcountymd.gov/media/3269/2018-freedom-community-comprehensive-plan-adopted-10-10-18b.pdf"]]],["Downtown Sykesville",39.3681,-76.9692,"Historic district","Railroad-era town with historic streets and buildings. Explore early postcards and local history.",[["Historic photographs and postcards","https://www.thegatehousemuseum.com/sykesville-history-main"]]],["Sykesville B&O railroad station",39.3719,-76.969,"Railroad","Passenger service ended in 1949. The station survives as a reminder of the town's railroad heritage.",[["Town history","https://en.wikipedia.org/wiki/Sykesville%2C_Maryland"]]],["Springfield Hospital Center",39.378,-76.951,"Historic institution","Opened in 1896 as a state psychiatric hospital. This remains a healthcare campus; respect access restrictions.",[["County historical information","https://content.govdelivery.com/accounts/MDCARROLL/bulletins/24123c5"]]],["Gate House Museum",39.379,-76.956,"Museum","Former hospital staff residence, now a local history museum.",[["Museum archives","https://www.thegatehousemuseum.com/sykesville-history-main"]]],["Sykesville Schoolhouse Museum",39.376,-76.965,"School","One-room school serving Black children from 1904 to 1938.",[["Town history","https://en.wikipedia.org/wiki/Sykesville%2C_Maryland"]]],["Piney Run Park",39.408,-76.997,"Nature","Lake, trails and recreation area.",[]],["Liberty Reservoir",39.409,-76.89,"Nature","Drinking-water reservoir and watershed.",[]],["7600 Main Street — former First National Bank",39.3671,-76.9694,"Historic building","Opened as a bank in 1907; closed in 1913 and later converted to offices.",[["Museum history","https://www.thegatehousemuseum.com/7600-main-street"]]],["7602 Main Street — McDonald Block",39.36705,-76.9694,"Historic building","Original building dates to 1878; rebuilt following a 1937 fire. Former pool hall and plumbing shop.",[["Museum history","https://www.thegatehousemuseum.com/7602-main-street"]]],["7610 Main Street — former firehouse",39.36695,-76.9694,"Historic building","Former warehouse and firehouse, used by the fire department until 1939.",[["Museum history","https://www.thegatehousemuseum.com/7610-main-street"]]],["7609 Main Street — Old Stone Store",39.36696,-76.9692,"Historic building","Built in 1865; survived the 1868 flood. Later a fire hall and parish hall.",[["Museum history","https://www.thegatehousemuseum.com/7609-main-street"]]],["731 Oklahoma Avenue — railroad tower",39.3666,-76.9691,"Historic building","Railroad switching tower formerly used in Baltimore, relocated and restored as a visitor center.",[["Museum history","https://www.thegatehousemuseum.com/731-oklahoma-avenue"]]],["7547 Main Street — Town House",39.368,-76.969,"Historic house","Former private residence, now used as the town house.",[["Town history","https://www.downtownsykesville.com/attractions/"]]],["Springfield Presbyterian Church",39.3742,-76.9733,"Historic church","Listed on the National Register in 1986.",[["Photo collection","https://commons.wikimedia.org/wiki/Category:Springfield_Presbyterian_Church,_Sykesville"]]],["Former Wendy’s — Roy Rogers site",null,null,"Commercial history","6400 Ridge Road. Roy Rogers announced a lease for the former Wendy’s site in February 2021.",[["2021 lease announcement","https://thedailyrecord.com/2021/02/24/roy-rogers-signs-lease-for-new-oo-restaurant-in-eldersburg/"]]],["Wendy’s — 1702 Liberty Road",null,null,"Commercial history","County concept plan S-22-0040 was reviewed June 20, 2023; a new restaurant opened in October 2025.",[["County site plan","https://www.carrollcountymd.gov/media/is1brwf4/20230620-wendys-eldersburg-concept-s-22-0040.pdf"],["Opening report","https://www.aol.com/news/free-wendy-grabs-eldersburg-grand-154532370.html"]]],["Former Walmart — Liberty Road and Route 32",null,null,"Former store","Original site plan approved in 1995. Walmart moved in October 2015; the former 109,657-square-foot building was documented as vacant in county minutes.",[["County planning minutes","https://www.carrollcountymd.gov/media/3827/20171219.pdf#page=20"]]],["Popeyes — Eldersburg Plaza",null,null,"Commercial history","The plaza was created in 1979. County minutes from July 2021 document the existing restaurant and proposed separate parcel.",[["County subdivision minutes","https://carroll.granicus.com/DocumentViewer.php?file=carroll_b536ca3c67a5ea1fa182c25783965658.pdf&view=1#page=3"]]],["Former Peebles department store",null,null,"Former store","The 29,881-square-foot mall anchor was scheduled to close January 21, 2012.",[["2011 closure report","https://patch.com/maryland/eldersburg/eldersburg-peebles-to-close-its-doors-in-january"]]],["Former Super Fresh / Big Lots",null,null,"Former store","A dated photograph identifies the former Super Fresh and later Big Lots at 6400 Ridge Road; the photographer reports closure in October 2014.",[["2014 photograph","https://www.flickr.com/photos/coolcats_pics/15910301737"]]],["Former Kmart — Carrolltown Mall",null,null,"Former store","Documented as a mall anchor in 2007 and 2011; photographed before demolition in 2013.",[["2007 report","https://www.washingtonexaminer.com/news/941437/eldersburg-mall-gets-new-chance-at-life/"],["2013 photo album","https://www.flickr.com/photos/55229469%40N07/albums/72157635505936836/"]]],["Former Blockbuster — Carrolltown Mall",null,null,"Former store","Listed among mall tenants in a 2007 newspaper report.",[["2007 report","https://www.washingtonexaminer.com/news/941437/eldersburg-mall-gets-new-chance-at-life/"]]],["Burger King — Eldersburg",null,null,"Research pending","Earlier occupants and construction dates have not yet been verified.",[["Maryland property records","https://sdat.dat.maryland.gov/RealProperty/Pages/default.aspx"]]]];const select=document.querySelector('#places');const markers=places.map((p,i)=>{select.add(new Option(p[0],i));if(p[1]===null)return null;const marker=L.circleMarker([p[1],p[2]],{radius:8,color:'#fff',weight:2,fillColor:p[3].includes('Lost')||p[3].includes('Former')?'#d97706':'#16875b',fillOpacity:1}).addTo(map);marker.on('click',()=>show(i));marker.bindTooltip(p[0]);if(![0,3,16].includes(i))map.removeLayer(marker);return marker});function show(i){const p=places[i];document.querySelector('#history').hidden=false;document.querySelector('#detail').innerHTML='<small>'+p[3]+' · approximate map location</small><h2>'+p[0]+'</h2><p>'+p[4]+'</p><a class="action" target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+p[1]+','+p[2]+'">Open Google Street View ↗</a><p class="hint">In Google Maps, select See more dates when available to explore older street imagery.</p><h3>Historical sources & photos</h3>'+p[5].map(s=>'<p><a target="_blank" rel="noopener" href="'+s[1]+'">'+s[0]+' ↗</a></p>').join('')+'<p><a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p[0]+' Maryland')+'">Find current place photos ↗</a></p>';if(p[1]===null){const a=document.querySelector('#detail .action');a.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p[0]+' Eldersburg Maryland');a.textContent='Find property on Google Maps';document.querySelector('#detail small').textContent=p[3]+' · exact building coordinates pending'}select.value=i;const gallery=document.createElement('section');gallery.innerHTML='<h3>Photo gallery</h3>';document.querySelector('#detail').insertBefore(gallery,document.querySelector('#detail').querySelector('h3'));const mallPhotos=[['1/28431.jpg','Original mall entrance'],['1/md/28411.jpg','Main concourse'],['2/md/28412.jpg','Peebles corridor'],['6/md/28416.jpg','Interior walkway'],['4/md/28414.jpg','Skylit concourse'],['9/md/28419.jpg','Mall directory']];if(i===0){mallPhotos.forEach(([path,caption])=>{const figure=document.createElement('figure');figure.style.margin='12px 0';const img=document.createElement('img');img.src='https://md.reel-scout.com/up_images/'+path;img.alt=caption;img.style.cssText='width:100%;border-radius:8px;cursor:zoom-in';img.onclick=()=>{const d=document.querySelector('#photoViewer');d.querySelector('img').src=img.src;d.showModal()};img.onerror=()=>{img.replaceWith(document.createTextNode('Photo unavailable from archive server'))};const cap=document.createElement('figcaption');cap.textContent=caption+' · Maryland location archive, date unspecified';figure.append(img,cap);gallery.append(figure)});const credit=document.createElement('a');credit.href='https://rs.locationshub.com/location_detail.aspx?id=041-2148';credit.textContent='Photo archive credit';credit.target='_blank';gallery.append(credit)}else{const status=document.createElement('p');status.className='hint';status.textContent='Searching Wikimedia Commons for photographs of this location…';gallery.append(status);const q=p[0].split(' — ')[0]+' Sykesville Maryland';fetch('https://commons.wikimedia.org/w/api.php?origin=*&action=query&generator=search&gsrnamespace=6&gsrlimit=6&gsrsearch='+encodeURIComponent(q)+'&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=640&format=json').then(r=>r.json()).then(j=>{if(!gallery.isConnected)return;status.textContent='Related archive images — check captions for exact location.';const pages=Object.values(j.query?.pages||{});if(!pages.length)status.textContent='No matching archive photos found yet.';pages.forEach(page=>{const info=page.imageinfo?.[0];if(!info?.thumburl)return;const f=document.createElement('figure');const img=document.createElement('img');img.src=info.thumburl;img.alt=page.title;img.style.cssText='width:100%;border-radius:8px;cursor:zoom-in';img.onclick=()=>{const d=document.querySelector('#photoViewer');d.querySelector('img').src=img.src;d.showModal()};const a=document.createElement('a');a.href=info.descriptionurl;a.target='_blank';a.textContent=page.title.replace('File:','')+' · source and license';f.append(img,a);gallery.append(f)})}).catch(()=>status.textContent='Archive photo service unavailable.')}const photos={'731 Oklahoma Avenue — railroad tower':['Old Main Line Visitor Center and Post Office 06.JPG','Bohemian Baltimore, 2014'],'Downtown Sykesville':['Downtown Sykesville.JPG','Acroterion, 2008']};const photo=photos[p[0]];if(photo){const f=document.createElement('figure');f.style.margin='12px 0';const img=document.createElement('img');img.style.width='100%';img.style.borderRadius='8px';img.src='https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(photo[0])+'?width=640';img.alt=p[0];const cap=document.createElement('figcaption');const a=document.createElement('a');a.href='https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(photo[0]);a.textContent=photo[1]+' · image license and source';a.target='_blank';cap.append(a);f.append(img,cap);document.querySelector('#detail').insertBefore(f,document.querySelector('#detail').querySelector('h3'))}}select.onchange=()=>{if(select.value!==''){const i=+select.value;if([0,3,16].includes(i))map.setView(places[i].slice(1,3),17);show(i)}};const years=[1957,'Present day'];const historic=L.esri.imageMapLayer({url:'https://mdgeodata.md.gov/imagery/rest/services/Historical/MD_USDA_57/ImageServer',attribution:'Maryland DOT SHA / USDA',opacity:1});document.querySelector('#timeline').max=1;document.querySelector('#timeline').value=1;document.querySelector('#timeline').oninput=function(){const old=this.value==='0';document.querySelector('#year').textContent=years[this.value];if(old){map.removeLayer(sat);map.removeLayer(street);historic.addTo(map);document.querySelector('#note').textContent='1957 USDA aerial imagery · coverage varies.'}else{map.removeLayer(historic);(aerial?sat:street).addTo(map);document.querySelector('#note').textContent='Current imagery.'}};function link(){const p=map.getCenter();document.querySelector('#google').href='https://www.google.com/maps/@'+p.lat+','+p.lng+','+map.getZoom()+'z/data=!3m1!1e3'}map.on('moveend',link);link();document.querySelector('#close').onclick=()=>document.querySelector('#history').hidden=true;document.querySelector('#search').oninput=function(){const q=this.value.toLowerCase();Array.from(select.options).forEach(o=>{o.hidden=o.value!==''&&!places[+o.value].join(' ').toLowerCase().includes(q)});markers.forEach((m,i)=>{if(!m)return;if([0,3,16].includes(i)&&places[i].join(' ').toLowerCase().includes(q))m.addTo(map);else map.removeLayer(m)})};map.on('click',e=>{const p=e.latlng;L.popup().setLatLng(p).setContent('<a target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+p.lat+','+p.lng+'">Street View at this spot ↗</a><p>Choose See more dates in Google Maps if available.</p>').openOn(map)});</script><dialog id="photoViewer" style="max-width:95vw;background:#152720;color:white;border:0;border-radius:12px"><button onclick="this.parentElement.close()">Close ×</button><img alt="Enlarged archive photograph" style="display:block;max-width:85vw;max-height:80vh;margin-top:10px"></dialog><script>const lib=document.querySelector('#library'),lb=document.querySelector('#libraryBody');document.querySelector('#libraryClose').onclick=()=>lib.hidden=true;function openLib(t){lib.hidden=false;document.querySelector('#libraryTitle').textContent=t;lb.replaceChildren()}const essays=[['Two Wendy’s sites and the changing Liberty Road corridor',17,'The history of Wendy’s in Eldersburg is not confined to one building. In February 2021 Roy Rogers announced a lease for the former Wendy’s property at Eldersburg Commons. That announcement establishes a documented change in use, but does not establish the original Wendy’s opening date or the exact date its operations ended. A separate county planning document dated June 20, 2023 describes a proposed Wendy’s at the intersection of Liberty Road, West Hemlock Drive and Dickenson Road. The application identifies a 0.562-acre commercial site and records the concept review under county development rules. A 2025 opening report identifies the new restaurant as 1702 Liberty Road. Together these records illustrate how a familiar brand can leave one commercial property and appear elsewhere along the same corridor. For a reliable property history, the two sites must remain separate entries. Historic aerial images and dated street photographs can help establish when buildings appeared or changed, but they cannot by themselves establish who operated a restaurant. Earlier occupants of the newer site remain a research question.','https://www.carrollcountymd.gov/media/is1brwf4/20230620-wendys-eldersburg-concept-s-22-0040.pdf'],['The Walmart that moved across Eldersburg',19,'County planning records document a major retail relocation in October 2015. The original Walmart occupied a building near the northeast corner of Routes 26 and 32. Its original development plan had been approved in 1995. When the new supercenter opened at the former mall property, the older building became vacant. In 2016 the county approved an amended development plan to change the old property from a single-use site to a planned business center. The December 2017 minutes describe the earlier building and explain the previous amendment. These records are particularly valuable because they distinguish the physical structure from the retailer that occupied it. The new Walmart at Eldersburg Commons was part of a much larger redevelopment, with a formal ribbon-cutting in June 2016. Comparing the two properties shows how one commercial investment can change traffic, shopping patterns and the prospects of a separate building. Later tenants at the old site require additional records before they can be listed as confirmed.','https://blackoakusa.com/template-news/'],['The 1979 plaza and its restaurant parcel',20,'Eldersburg Plaza offers a different kind of commercial history. The county’s July 2021 planning minutes trace the original subdivision and shopping center approval to 1979. At the time of the later review, the site contained multi-tenant buildings and an existing Popeyes restaurant. The application proposed separating the restaurant into a new parcel while retaining shared parking and circulation arrangements. The proposal did not involve constructing new buildings. This distinction matters when interpreting maps: a change in property boundaries is not necessarily a change in what a visitor sees on the ground. The planning record also describes connections to the adjoining Starbucks parcel. These details help reconstruct the layout of the shopping center as it existed in 2021. The record does not establish the opening date of Popeyes or the identity of any earlier restaurant on that particular footprint. Those questions require older site plans, directories or dated photographs.','https://carroll.granicus.com/DocumentViewer.php?file=carroll_b536ca3c67a5ea1fa182c25783965658.pdf&view=1#page=3'],['The mall that disappeared',0,'The former Carrolltown Mall occupied the property now known as Eldersburg Commons. Its conversion from an outdoor center to an enclosed mall and subsequent redevelopment reflect changing shopping habits. The present shopping center occupies 6400 Ridge Road. Comparing the old interior photographs with current aerial imagery reveals a striking change in how the property is organized.','https://bantacampbell.com/projects/eldersburg-commons/'],['A lost local movie theater',1,'The former cinema was part of the shopping center’s entertainment history. Its closure in 2009 preceded the redevelopment of the mall. Newspaper accounts of the declining center help document this transition.'],['A town built around Main Street',3,'The historic district was listed in 1985. Maryland’s historic register identifies 85 contributing resources, including homes, churches and commercial buildings dating largely from the mid nineteenth to early twentieth centuries. The concentration of storefronts near the river makes Main Street a particularly useful place to study the town’s development.','https://apps.mht.maryland.gov/NR/NRDetail.aspx?NRID=934'],['Railroad heritage',4,'The historic station is a prominent surviving building from the railroad era. Archival documentation of its trackside elevation allows comparison with later photographs of the district.','https://commons.wikimedia.org/wiki/Category:Sykesville_Historic_District'],['Springfield Hospital',5,'The hospital opened in 1896. Its campus is a distinct part of the area’s institutional history. Historical photographs and records should be interpreted with respect for the people who lived and worked there.'],['A schoolhouse preserved',7,'The restored schoolhouse documents the history of education for Black children in Sykesville. Preservation Maryland photographed its interior in 2015, providing a view of the restored classroom.','https://commons.wikimedia.org/wiki/File:Sykesville_Historic_Colored_Schoolhouse,_interior_(21591698302).jpg'],['Springfield Presbyterian Church',16,'The church is a nationally registered historic building, listed in 1986. Photographs of its exterior document its architecture and setting.','https://commons.wikimedia.org/wiki/Category:Springfield_Presbyterian_Church,_Sykesville']];document.querySelector('#journalBtn').onclick=()=>{openLib('MED History Journal');essays.forEach(([title,i,body,source])=>{const a=document.createElement('article');a.innerHTML='<small>MED editorial · historical summary</small><h2>'+title+'</h2><p>'+body+'</p><h3>Sources</h3>';[...(source?[[ 'Additional reference',source]]:[]),...places[i][5]].forEach(([label,url])=>{const p=document.createElement('p'),link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener';link.textContent=label;p.append(link);a.append(p)});const b=document.createElement('button');b.textContent='View landmark';b.onclick=()=>{lib.hidden=true;show(i);if([0,3,16].includes(i))map.setView(places[i].slice(1,3),17)};a.append(b);lb.append(a)})};const cats=['Carroll County, Maryland','Patapsco River','Liberty Reservoir','Sykesville Historic District','French Twist Café, Sykesville','Historic Sykesville Colored Schoolhouse','Old Main Line Visitor Center and Post Office','Sykesville Church, St. Joseph Catholic Community','Springfield Presbyterian Church, Sykesville','Sykesville, Maryland','Eldersburg, Maryland'];document.querySelector('#archiveBtn').onclick=async()=>{openLib('Local Photo Archive');const status=document.createElement('p');status.textContent='Loading openly licensed archive photographs…';lb.append(status);const grid=document.createElement('div');grid.id='archiveGrid';lb.append(grid);const seen=new Set();for(const cat of cats){try{let next={};do{const params=new URLSearchParams({origin:'*',action:'query',generator:'categorymembers',gcmtitle:'Category:'+cat,gcmtype:'file',gcmlimit:'50',prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'640',format:'json',...next});const j=await fetch('https://commons.wikimedia.org/w/api.php?'+params).then(r=>r.json());if(!grid.isConnected)return;for(const page of Object.values(j.query?.pages||{})){const info=page.imageinfo?.[0];if(!info?.thumburl||seen.has(page.pageid)||seen.size>=300)continue;seen.add(page.pageid);const f=document.createElement('figure'),im=document.createElement('img'),cap=document.createElement('figcaption'),a=document.createElement('a');im.loading='lazy';im.src=info.thumburl;im.alt=page.title;im.onclick=()=>{const d=document.querySelector('#photoViewer');if(d){d.querySelector('img').src=info.thumburl;d.showModal()}};a.href=info.descriptionurl;a.target='_blank';a.rel='noopener';a.textContent=page.title.replace('File:','');const meta=info.extmetadata||{};const clean=x=>new DOMParser().parseFromString(x||'','text/html').body.textContent;cap.append(a,document.createElement('br'),document.createTextNode(clean(meta.Artist?.value)+' · '+clean(meta.LicenseShortName?.value)));f.append(im,cap);grid.append(f)}next=j.continue||{};status.textContent=seen.size+' unique archive images loaded · includes modern and historical photographs';}while(next.gcmcontinue&&seen.size<300)}catch(e){}}status.textContent=seen.size+' unique photographs available from selected collections. Target: 200–300; actual count depends on archive coverage.'};</script></body></html>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#172a23"><title>MapEldersburg · Local history atlas</title><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><style>
+:root{color-scheme:dark;--bg:#14241e;--panel:#1b3028;--line:#456052;--fg:#f0f4e8;--muted:#aabcaf;--accent:#b9e9ad}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px system-ui,sans-serif}button,input,select{font:inherit}button,select{cursor:pointer}button,select,input[type=search]{border:1px solid var(--line);background:#263e32;color:var(--fg);border-radius:9px;padding:9px 12px}button:hover,button:focus-visible{background:#385748;outline:2px solid var(--accent);outline-offset:1px}a{color:var(--accent)}a:hover{text-decoration:none}small,.muted{color:var(--muted)}[hidden]{display:none!important}#app{height:100dvh;display:grid;grid-template-rows:auto 1fr auto;overflow:hidden}header{display:flex;align-items:center;gap:12px;padding:10px 18px;position:relative;z-index:1250;border-bottom:1px solid var(--line);flex-wrap:wrap;background:var(--bg)}.brand{display:flex;align-items:center;gap:10px;white-space:nowrap}.logo{font-size:17px;font-weight:900;border-radius:9px;background:var(--accent);color:#12251b;padding:8px;letter-spacing:-1px}.brand b{font-size:20px;letter-spacing:-.6px}.brand small{display:block;font-size:11px}.searchwrap{position:relative;flex:1;min-width:220px;max-width:520px}#search{width:100%;padding-left:35px;height:40px}.searchwrap:before{content:'⌕';position:absolute;left:11px;top:5px;font-size:23px;color:var(--muted);pointer-events:none}#suggestions{position:absolute;top:45px;left:0;right:0;background:#1c3228;border:1px solid var(--line);box-shadow:0 12px 28px #0008;border-radius:10px;overflow:hidden;max-height:min(440px,65vh);overflow-y:auto}.suggestion{display:block;border:0;border-bottom:1px solid #385347;border-radius:0;text-align:left;width:100%;padding:10px 13px;background:transparent}.suggestion b,.suggestion small{display:block}.suggestion.active,.suggestion:hover{background:#3b5747}.catalog-status{padding:8px 12px;font-size:12px;color:var(--muted)}nav{display:flex;gap:7px;flex-wrap:wrap}nav button[aria-pressed=true]{background:var(--accent);color:#15261d}.mapwrap{position:relative;min-height:0;background:#24342c}#map{height:100%;width:100%;background:#263a31}#map .leaflet-tile-pane{filter:none}#map.enhanced .leaflet-imagery-pane{filter:contrast(1.15) saturate(1.16) brightness(1.08)}#map.mono-tint .leaflet-imagery-pane{filter:sepia(.32) contrast(1.17) brightness(1.08)}#map.enhanced.mono-tint .leaflet-imagery-pane{filter:sepia(.32) contrast(1.25) brightness(1.08)}.leaflet-tooltip.med-label{font-weight:700;color:#fff;background:#21382ee6;border:1px solid #b8d5bf77;box-shadow:0 2px 8px #0007;padding:3px 6px}.leaflet-tooltip.med-label:before{display:none}.leaflet-tooltip.address-label{background:#152720e0;color:#dfeddc;border:0;font-size:10px;box-shadow:none;padding:2px 4px}.leaflet-popup-content a{color:#16613c}.mapstatus{position:absolute;z-index:800;bottom:16px;left:12px;max-width:310px;background:#13251ee6;padding:9px 12px;border-radius:9px;border:1px solid #52695e;font-size:12px;pointer-events:none}.mapstatus b{display:block;color:var(--accent)}#history{position:absolute;z-index:1000;right:12px;top:12px;bottom:12px;width:min(390px,calc(100% - 24px));background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 38px #0006;overflow:auto;padding:18px}.panel-actions{display:flex;justify-content:space-between;gap:8px;position:sticky;top:-18px;background:var(--bg);z-index:2;padding:8px 0;border-bottom:1px solid var(--line)}h1,h2,h3{line-height:1.18;letter-spacing:-.025em}h1{font-size:clamp(25px,4vw,42px);margin:18px 0 8px}h2{margin:15px 0 9px}h3{margin:22px 0 8px}p{line-height:1.58}#history figure{margin:12px 0}.landmark-photo{width:100%;display:block;max-height:350px;object-fit:contain;background:#10201a;border-radius:8px;cursor:zoom-in}.caption{font-size:12px;color:var(--muted);line-height:1.4;margin-top:6px}.inline-actions{display:flex;gap:8px;flex-wrap:wrap}.sources{padding-left:19px;line-height:1.7}.sources a{overflow-wrap:anywhere}.pill{font-size:12px;color:var(--accent);border:1px solid var(--line);padding:3px 7px;border-radius:5px}.panel-kicker{margin-top:12px;color:var(--muted);font-size:12px}.notice{border:1px solid var(--line);background:#22392d;border-radius:8px;padding:10px;font-size:13px}.imagery{padding:10px 18px 13px;background:var(--bg);border-top:1px solid var(--line);z-index:900}.timehead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.timehead .year{font-weight:800;font-size:22px;min-width:140px}.timehead .toggles{display:flex;flex-wrap:wrap;gap:10px;margin-left:auto}.check{display:flex;align-items:center;gap:5px;font-size:12px}input[type=checkbox],input[type=range]{accent-color:var(--accent)}#timeline{width:100%;margin:9px 0 2px}.ticks{display:flex;justify-content:space-between;gap:5px;font-size:10px;color:#b5cabc}.tick{background:none;border:0;padding:0;color:inherit;font-size:inherit;border-radius:0}.time-note{font-size:12px;color:var(--muted);margin-top:6px}.screen{position:absolute;inset:0;z-index:1150;overflow:auto;background:var(--bg);padding:20px max(20px,calc((100vw - 1180px)/2)) 40px}.screenhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}.screen input[type=search]{width:min(420px,100%)}.journal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:14px;margin-top:20px}.article-card{background:var(--panel);border:1px solid var(--line);padding:18px;border-radius:12px;display:flex;flex-direction:column}.article-card h2{font-size:20px}.article-card p{color:#d2e1d3;flex:1}.reader{max-width:850px;margin:20px auto;font-size:17px;line-height:1.7}.reader h1{margin-top:24px}.reader figure{max-width:760px;margin:20px auto}.reader .landmark-photo{max-height:650px}.photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,205px),1fr));gap:13px;margin:18px 0}.photo-grid figure{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:0}.photo-grid img{width:100%;height:160px;object-fit:cover;display:block;background:#101c16;cursor:zoom-in}.photo-grid figcaption{padding:10px;font-size:12px;line-height:1.4;overflow-wrap:anywhere}.photo-grid .credit{display:block;color:var(--muted);margin-top:4px}dialog{border:1px solid var(--line);border-radius:13px;background:var(--bg);color:var(--fg);max-width:94vw;max-height:92vh;padding:14px}dialog::backdrop{background:#000c}dialog img{display:block;max-width:88vw;max-height:73vh;object-fit:contain;margin:10px auto}dialog .caption{max-width:80vw}.photo-toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.empty{padding:18px;color:var(--muted);border:1px dashed var(--line);border-radius:10px}.leaflet-control-attribution{font-size:10px}.leaflet-control-zoom a{color:#223629}.leaflet-control-attribution a{color:#294533}
+@media(max-width:720px){header{gap:7px;padding:8px 10px}.brand b{font-size:17px}.brand small{display:none}.searchwrap{order:3;max-width:none;flex-basis:100%}nav{margin-left:auto;gap:4px}nav button{font-size:12px;padding:7px 9px}.imagery{padding:8px 10px}.timehead{gap:6px}.timehead .year{font-size:18px;min-width:0}.timehead .toggles{margin-left:0;gap:8px}.ticks .tick:nth-child(even){display:none}.mapstatus{bottom:20px;max-width:220px;font-size:11px}.screen{padding:12px}.photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.photo-grid img{height:130px}}
+</style></head><body><main id="app"><header><div class="brand"><span class="logo">MED</span><div><b>MapEldersburg</b><small>Eldersburg &amp; Sykesville history atlas</small></div></div><div class="searchwrap"><input id="search" type="search" role="combobox" aria-autocomplete="list" aria-controls="suggestions" aria-expanded="false" autocomplete="off" placeholder="Search buildings, streets, addresses…"><div id="suggestions" role="listbox" hidden></div></div><nav><button id="mapBtn" aria-pressed="true">Map</button><button id="journalBtn" aria-pressed="false">Articles</button><button id="archiveBtn" aria-pressed="false">Photos</button></nav></header><section class="mapwrap"><div id="map" aria-label="Interactive aerial history map"></div><div id="mapstatus" class="mapstatus"><b>Local address catalog</b><span id="catalogStatus">Connecting to Carroll County GIS…</span></div><aside id="history" hidden><div class="panel-actions"><button id="expand">Full screen ↗</button><button id="close" aria-label="Close landmark">Close ×</button></div><div id="detail"></div></aside><section class="screen" id="library" hidden><div class="screenhead"><h1 id="libraryTitle"></h1><button id="libraryClose">Back to map</button></div><div id="libraryBody"></div></section></section><footer class="imagery"><div class="timehead"><span class="year" id="year">2025 aerial</span><span id="flight" class="muted"></span><div class="toggles"><label class="check"><input id="labels" type="checkbox" checked> Names &amp; streets</label><label class="check"><input id="enhance" type="checkbox"> Enhance</label><label class="check"><input id="tint" type="checkbox"> Historic tint</label><button id="toggle">Street map</button></div></div><input id="timeline" type="range" min="0" max="12" step="1" value="12" aria-label="Historical imagery timeline"><div id="ticks" class="ticks"></div><div id="note" class="time-note"></div></footer></main><dialog id="photoViewer"><div class="inline-actions"><button id="prevPhoto">‹ Previous</button><button id="nextPhoto">Next ›</button><button id="closePhoto">Close ×</button></div><img alt="Enlarged archive photograph"><div class="caption" id="viewerCaption"></div></dialog><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="https://unpkg.com/esri-leaflet@3.0.15/dist/esri-leaflet.js"></script><script>const places=[
+  [
+    "Carrolltown Mall / Eldersburg Commons",
+    null,
+    null,
+    "Former mall",
+    "Late 1970s: opened as an outdoor shopping center with Kmart and A&P. Later enclosed. 2009: cinema closed. 2012: Peebles closed. 2013: redevelopment announced. The site became Eldersburg Commons.",
+    [
+      [
+        "2013 interior photographs",
+        "https://votenomalley.blogspot.com/2013/10/inside-of-carrolltown-mall.html"
+      ],
+      [
+        "Mall memories and store history",
+        "https://www.deadmalls.com/malls/carrolltowne_mall.html"
+      ],
+      [
+        "Redevelopment announcement",
+        "https://www.sykesvillefire.org/apps/public/news/newsView.cfm?News_ID=495&Print=1"
+      ],
+      [
+        "Redevelopment ribbon cutting, June 2016",
+        "https://archive.citybuzz.co/article/359940/black-oak-associates-holds-ribbon-cutting-ceremony-for-eldersburg-commons"
+      ]
+    ]
+  ],
+  [
+    "Carrolltowne Cinemas (former site)",
+    null,
+    null,
+    "Lost business",
+    "The three-screen cinema behind Carrolltown Center closed in December 2009.",
+    [
+      [
+        "2011 report",
+        "https://patch.com/maryland/eldersburg/vacancies-crime-at-seedy-carrolltown-mall-spark-concern"
+      ]
+    ]
+  ],
+  [
+    "Eldersburg historic crossroads",
+    null,
+    null,
+    "Historic district",
+    "The junction of Routes 26 and 32 grew into a commercial crossroads with taverns, shops and a blacksmith.",
+    [
+      [
+        "County history",
+        "https://www.carrollcountymd.gov/media/3269/2018-freedom-community-comprehensive-plan-adopted-10-10-18b.pdf"
+      ]
+    ]
+  ],
+  [
+    "Downtown Sykesville",
+    null,
+    null,
+    "Historic district",
+    "Railroad-era town with historic streets and buildings. Explore early postcards and local history.",
+    [
+      [
+        "Historic photographs and postcards",
+        "https://www.thegatehousemuseum.com/sykesville-history-main"
+      ]
+    ]
+  ],
+  [
+    "7618 Main Street — B&O railroad station",
+    null,
+    null,
+    "Railroad",
+    "The railroad reached Sykesville in 1831; the permanent station dates to 1883–84. Passenger service ended in 1949, and a station agent worked there until 1981. Restored in the early 1990s.",
+    [
+      [
+        "Town history",
+        "https://en.wikipedia.org/wiki/Sykesville%2C_Maryland"
+      ],
+      [
+        "Library of Congress station documentation",
+        "https://www.loc.gov/item/md0688/"
+      ],
+      [
+        "Museum station history",
+        "https://www.thegatehousemuseum.com/7618-main-street"
+      ]
+    ]
+  ],
+  [
+    "Springfield Hospital Center",
+    null,
+    null,
+    "Historic institution",
+    "Opened in 1896 as a state psychiatric hospital. This remains a healthcare campus; respect access restrictions.",
+    [
+      [
+        "County historical information",
+        "https://content.govdelivery.com/accounts/MDCARROLL/bulletins/24123c5"
+      ]
+    ]
+  ],
+  [
+    "Gate House Museum",
+    null,
+    null,
+    "Museum",
+    "Former hospital staff residence, now a local history museum.",
+    [
+      [
+        "Museum archives",
+        "https://www.thegatehousemuseum.com/sykesville-history-main"
+      ],
+      [
+        "Museum origin and address",
+        "https://www.thegatehousemuseum.com/gate-house-museum-about-home"
+      ]
+    ]
+  ],
+  [
+    "Sykesville Schoolhouse Museum",
+    null,
+    null,
+    "School",
+    "One-room school serving Black children from 1904 to 1938.",
+    [
+      [
+        "Town history",
+        "https://en.wikipedia.org/wiki/Sykesville%2C_Maryland"
+      ],
+      [
+        "Town schoolhouse history and address",
+        "https://www.townofsykesville.gov/2153/Historic-Colored-Schoolhouse"
+      ]
+    ]
+  ],
+  [
+    "Piney Run Park",
+    null,
+    null,
+    "Nature",
+    "Lake, trails and recreation area.",
+    [
+      [
+        "Carroll County Recreation and Parks",
+        "https://ccgprod2.carrollcountymd.gov/government/directory/recreation-parks/"
+      ],
+      [
+        "Official park address",
+        "https://www.carrollcountymd.gov/pineyrun"
+      ]
+    ]
+  ],
+  [
+    "Liberty Reservoir",
+    null,
+    null,
+    "Nature",
+    "Drinking-water reservoir and watershed.",
+    [
+      [
+        "Maryland DNR",
+        "https://dnr.maryland.gov/fisheries/Pages/hotspots/liberty.aspx"
+      ]
+    ]
+  ],
+  [
+    "7600 Main Street — former First National Bank",
+    null,
+    null,
+    "Historic building",
+    "Opened as a bank in 1907; closed in 1913 and later converted to offices.",
+    [
+      [
+        "Museum history",
+        "https://www.thegatehousemuseum.com/7600-main-street"
+      ]
+    ]
+  ],
+  [
+    "7602 Main Street — McDonald Block",
+    null,
+    null,
+    "Historic building",
+    "Original building dates to 1878; rebuilt following a 1937 fire. Former pool hall and plumbing shop.",
+    [
+      [
+        "Museum history",
+        "https://www.thegatehousemuseum.com/7602-main-street"
+      ]
+    ]
+  ],
+  [
+    "7610 Main Street — former firehouse",
+    null,
+    null,
+    "Historic building",
+    "Former warehouse and firehouse, used by the fire department until 1939.",
+    [
+      [
+        "Museum history",
+        "https://www.thegatehousemuseum.com/7610-main-street"
+      ]
+    ]
+  ],
+  [
+    "7609 Main Street — Old Stone Store",
+    null,
+    null,
+    "Historic building",
+    "Built in 1865; survived the 1868 flood. Later a fire hall and parish hall.",
+    [
+      [
+        "Museum history",
+        "https://www.thegatehousemuseum.com/7609-main-street"
+      ]
+    ]
+  ],
+  [
+    "731 Oklahoma Avenue — railroad tower",
+    null,
+    null,
+    "Historic building",
+    "Railroad switching tower formerly used in Baltimore, relocated and restored as a visitor center.",
+    [
+      [
+        "Museum history",
+        "https://www.thegatehousemuseum.com/731-oklahoma-avenue"
+      ]
+    ]
+  ],
+  [
+    "7547 Main Street — Town House",
+    null,
+    null,
+    "Historic house",
+    "Former private residence, now used as the town house.",
+    [
+      [
+        "Town history",
+        "https://www.downtownsykesville.com/attractions/"
+      ],
+      [
+        "Gate House Museum history",
+        "https://www.thegatehousemuseum.com/7547-main-street"
+      ]
+    ]
+  ],
+  [
+    "Springfield Presbyterian Church",
+    null,
+    null,
+    "Historic church",
+    "Listed on the National Register in 1986.",
+    [
+      [
+        "Photo collection",
+        "https://commons.wikimedia.org/wiki/Category:Springfield_Presbyterian_Church,_Sykesville"
+      ],
+      [
+        "Maryland Historical Trust register",
+        "https://apps.mht.maryland.gov/nr/NRDetail.aspx?NRID=962"
+      ]
+    ]
+  ],
+  [
+    "Former Wendy’s — Roy Rogers site",
+    null,
+    null,
+    "Commercial history",
+    "6400 Ridge Road. Roy Rogers announced a lease for the former Wendy’s site in February 2021.",
+    [
+      [
+        "2021 lease announcement",
+        "https://thedailyrecord.com/2021/02/24/roy-rogers-signs-lease-for-new-oo-restaurant-in-eldersburg/"
+      ],
+      [
+        "Roy Rogers opening announcement",
+        "https://www.royrogersrestaurants.com/media/whats-happening/roy-rogers-opens-eldersburg-location"
+      ]
+    ]
+  ],
+  [
+    "Wendy’s — 1702 Liberty Road",
+    null,
+    null,
+    "Commercial history",
+    "County concept plan S-22-0040 was reviewed June 20, 2023; a new restaurant opened in October 2025.",
+    [
+      [
+        "County site plan",
+        "https://www.carrollcountymd.gov/media/is1brwf4/20230620-wendys-eldersburg-concept-s-22-0040.pdf"
+      ],
+      [
+        "Opening report",
+        "https://www.aol.com/news/free-wendy-grabs-eldersburg-grand-154532370.html"
+      ]
+    ]
+  ],
+  [
+    "Former Walmart — Liberty Road and Route 32",
+    null,
+    null,
+    "Former store",
+    "Original site plan approved in 1995. Walmart moved in October 2015; the former 109,657-square-foot building was documented as vacant in county minutes.",
+    [
+      [
+        "County planning minutes",
+        "https://www.carrollcountymd.gov/media/3827/20171219.pdf#page=20"
+      ]
+    ]
+  ],
+  [
+    "Popeyes — Eldersburg Plaza",
+    null,
+    null,
+    "Commercial history",
+    "The plaza was created in 1979. County minutes from July 2021 document the existing restaurant and proposed separate parcel.",
+    [
+      [
+        "County subdivision minutes",
+        "https://carroll.granicus.com/DocumentViewer.php?file=carroll_b536ca3c67a5ea1fa182c25783965658.pdf&view=1#page=3"
+      ],
+      [
+        "Documented restaurant address",
+        "https://www.ubereats.com/store/popeyes-louisiana-chicken-1438-liberty-road/w2n8iwD3RauqMC6JVwFmzA"
+      ]
+    ]
+  ],
+  [
+    "Former Peebles department store",
+    null,
+    null,
+    "Former store",
+    "The 29,881-square-foot mall anchor was scheduled to close January 21, 2012.",
+    [
+      [
+        "2011 closure report",
+        "https://patch.com/maryland/eldersburg/eldersburg-peebles-to-close-its-doors-in-january"
+      ]
+    ]
+  ],
+  [
+    "Former Super Fresh / Big Lots",
+    null,
+    null,
+    "Former store",
+    "A dated photograph identifies the former Super Fresh and later Big Lots at 6400 Ridge Road; the photographer reports closure in October 2014.",
+    [
+      [
+        "2014 photograph",
+        "https://www.flickr.com/photos/coolcats_pics/15910301737"
+      ]
+    ]
+  ],
+  [
+    "Former Kmart — Carrolltown Mall",
+    null,
+    null,
+    "Former store",
+    "Documented as a mall anchor in 2007 and 2011; photographed before demolition in 2013.",
+    [
+      [
+        "2007 report",
+        "https://www.washingtonexaminer.com/news/941437/eldersburg-mall-gets-new-chance-at-life/"
+      ],
+      [
+        "2013 photo album",
+        "https://www.flickr.com/photos/55229469%40N07/albums/72157635505936836/"
+      ]
+    ]
+  ],
+  [
+    "Former Blockbuster — Carrolltown Mall",
+    null,
+    null,
+    "Former store",
+    "Listed among mall tenants in a 2007 newspaper report.",
+    [
+      [
+        "2007 report",
+        "https://www.washingtonexaminer.com/news/941437/eldersburg-mall-gets-new-chance-at-life/"
+      ]
+    ]
+  ],
+  [
+    "Burger King — 1333 Liberty Road",
+    null,
+    null,
+    "Research pending",
+    "Burger King lists the current restaurant at 1333 Liberty Road. Earlier occupants and original construction date are not independently verified. The county address point and dated aerial imagery provide a starting point for further property research.",
+    [
+      [
+        "Maryland property records",
+        "https://sdat.dat.maryland.gov/RealProperty/Pages/default.aspx"
+      ],
+      [
+        "Burger King official store record",
+        "https://www.bk.com/store-locator/store/restaurant_7190"
+      ]
+    ]
+  ],
+  [
+    "7604 Main Street — barber shop and cycle store",
+    null,
+    null,
+    "Historic building",
+    "A shopfront with a history of barbering and later specialty retail, including bicycles and model trains.",
+    [
+      [
+        "Gate House Museum building history",
+        "https://www.thegatehousemuseum.com/7604-main-street"
+      ]
+    ]
+  ],
+  [
+    "7606 Main Street — former post office",
+    null,
+    null,
+    "Historic building",
+    "A former post office, confectionery and later pool hall; the building subsequently housed other small businesses.",
+    [
+      [
+        "Gate House Museum building history",
+        "https://www.thegatehousemuseum.com/7606-main-street"
+      ]
+    ]
+  ],
+  [
+    "7568 Main Street — Mellor General Store",
+    null,
+    null,
+    "Historic building",
+    "A general store opened in 1879; later remodeled into apartments, with a façade restoration in 2012.",
+    [
+      [
+        "Gate House Museum building history",
+        "https://www.thegatehousemuseum.com/7568-main-street"
+      ]
+    ]
+  ],
+  [
+    "7564 Main Street — Warfield Bank",
+    null,
+    null,
+    "Historic building",
+    "Banking business from 1901 to 1930. The former vault remained visible in 2019.",
+    [
+      [
+        "Gate House Museum building history",
+        "https://www.thegatehousemuseum.com/7564-main-street"
+      ]
+    ]
+  ],
+  [
+    "7566 Main Street — The Arcade",
+    null,
+    null,
+    "Historic building",
+    "Former hat factory, printing offices and A&P grocery, later home to a film and video business.",
+    [
+      [
+        "Gate House Museum building history",
+        "https://www.thegatehousemuseum.com/7566-main-street"
+      ]
+    ]
+  ],
+  [
+    "7560 Main Street — Morrow / Warfield building",
+    null,
+    null,
+    "Historic building",
+    "A former lumber and coal business building with a distinctive granite and brick façade.",
+    [
+      [
+        "Gate House Museum building history",
+        "https://www.thegatehousemuseum.com/7560-main-street"
+      ]
+    ]
+  ]
+];
+const essays=[
+  [
+    "Two Wendy’s sites and the changing Liberty Road corridor",
+    17,
+    [
+      "The history of Wendy’s in Eldersburg is not confined to one building. In February 2021 Roy Rogers announced a lease for the former Wendy’s property at Eldersburg Commons. That announcement establishes a documented change in use, but does not establish the original Wendy’s opening date or the exact date its operations ended. A separate county planning document dated June 20, 2023 describes a proposed Wendy’s at the intersection of Liberty Road, West Hemlock Drive and Dickenson Road. The application identifies a 0.562-acre commercial site and records the concept review under county development rules. A 2025 opening report identifies the new restaurant as 1702 Liberty Road. Together these records illustrate how a familiar brand can leave one commercial property and appear elsewhere along the same corridor. For a reliable property history, the two sites must remain separate entries. Historic aerial images and dated street photographs can help establish when buildings appeared or changed, but they cannot by themselves establish who operated a restaurant. Earlier occupants of the newer site remain a research question.",
+      "County planning records distinguish the later Wendy’s application from the former restaurant property. The 2021 announcement and the concept plan should be read together; a lease announcement is not a confirmed opening date."
+    ],
+    "https://www.carrollcountymd.gov/media/is1brwf4/20230620-wendys-eldersburg-concept-s-22-0040.pdf"
+  ],
+  [
+    "The Walmart that moved across Eldersburg",
+    19,
+    [
+      "County planning records document a major retail relocation in October 2015. The original Walmart occupied a building near the northeast corner of Routes 26 and 32. Its original development plan had been approved in 1995. When the new supercenter opened at the former mall property, the older building became vacant. In 2016 the county approved an amended development plan to change the old property from a single-use site to a planned business center. The December 2017 minutes describe the earlier building and explain the previous amendment. These records are particularly valuable because they distinguish the physical structure from the retailer that occupied it. The new Walmart at Eldersburg Commons was part of a much larger redevelopment, with a formal ribbon-cutting in June 2016. Comparing the two properties shows how one commercial investment can change traffic, shopping patterns and the prospects of a separate building. Later tenants at the old site require additional records before they can be listed as confirmed.",
+      "The old building near the junction and the new mall redevelopment are two separate properties. The county's site-plan records document the chronology of redevelopment and clarify why aerial comparisons should use both addresses."
+    ],
+    "https://www.carrollcountymd.gov/media/3827/20171219.pdf#page=20"
+  ],
+  [
+    "The 1979 plaza and its restaurant parcel",
+    20,
+    [
+      "Eldersburg Plaza offers a different kind of commercial history. The county’s July 2021 planning minutes trace the original subdivision and shopping center approval to 1979. At the time of the later review, the site contained multi-tenant buildings and an existing Popeyes restaurant. The application proposed separating the restaurant into a new parcel while retaining shared parking and circulation arrangements. The proposal did not involve constructing new buildings. This distinction matters when interpreting maps: a change in property boundaries is not necessarily a change in what a visitor sees on the ground. The planning record also describes connections to the adjoining Starbucks parcel. These details help reconstruct the layout of the shopping center as it existed in 2021. The record does not establish the opening date of Popeyes or the identity of any earlier restaurant on that particular footprint. Those questions require older site plans, directories or dated photographs.",
+      "Parcel lines and site-plan boundaries are legal planning features. The physical restaurant footprint and its signage may look the same even when ownership or subdivision changes."
+    ],
+    "https://carroll.granicus.com/DocumentViewer.php?file=carroll_b536ca3c67a5ea1fa182c25783965658.pdf&view=1#page=3"
+  ],
+  [
+    "The mall that disappeared",
+    0,
+    [
+      "The former Carrolltown Mall occupied the property now known as Eldersburg Commons. Its conversion from an outdoor center to an enclosed mall and subsequent redevelopment reflect changing shopping habits. The present shopping center occupies 6400 Ridge Road. Comparing the old interior photographs with current aerial imagery reveals a striking change in how the property is organized.",
+      "By 2007 the center's problems were being reported in the local press. Kmart and Peebles were among its better-known tenants. A 2011 report described vacancies and concerns at the property; Peebles was due to close in January 2012. Photographs of the interior made in 2013 preserve a record of its concourses, vacant storefronts and skylights. In 2015 Walmart relocated into the new center; a June 2016 ribbon-cutting celebrated the redevelopment. This was not simply a renovation of the old mall: its internal shopping arrangement gave way to a substantially different layout. The surviving archive is particularly valuable because the mall’s former interior can no longer be visited."
+    ],
+    "https://bantacampbell.com/projects/eldersburg-commons/"
+  ],
+  [
+    "A lost local movie theater",
+    1,
+    [
+      "The former cinema was part of the shopping center’s entertainment history. Its closure in 2009 preceded the redevelopment of the mall. Newspaper accounts of the declining center help document this transition.",
+      "The mall cinema's location and footprint should not be inferred from a rough map pin. Compare original photographs, local news and dated aerials to establish the surrounding context; closure dates alone do not identify the exact demolition date. The 2011 Patch article provides a documented account of the wider mall's decline and is a useful first source for further research."
+    ],
+    "https://patch.com/maryland/eldersburg/vacancies-crime-at-seedy-carrolltown-mall-spark-concern"
+  ],
+  [
+    "A town built around Main Street",
+    3,
+    [
+      "The historic district was listed in 1985. Maryland’s historic register identifies 85 contributing resources, including homes, churches and commercial buildings dating largely from the mid nineteenth to early twentieth centuries. The concentration of storefronts near the river makes Main Street a particularly useful place to study the town’s development.",
+      "The district is best approached as a collection of individual properties rather than a single attraction. In particular, the Fire of 1937 and the earlier flood changed the Lower Main Street building stock. The historical register's district-level description provides the larger architectural context; the Gate House Museum's building pages trace dates and occupants of specific addresses, some of which are separately indexed in MED."
+    ],
+    "https://apps.mht.maryland.gov/NR/NRDetail.aspx?NRID=934"
+  ],
+  [
+    "Railroad heritage",
+    4,
+    [
+      "The historic station is a prominent surviving building from the railroad era. Archival documentation of its trackside elevation allows comparison with later photographs of the district.",
+      "The Library of Congress's Historic American Engineering Record includes a photograph of the station's trackside elevation. This is a source for comparing the building's documented architecture with contemporary views. The station is a reminder that the railroad linked local commerce and travel to the wider region long before the present-day highway bypass."
+    ],
+    "https://www.thegatehousemuseum.com/7618-main-street"
+  ],
+  [
+    "Springfield Hospital",
+    5,
+    [
+      "The hospital opened in 1896. Its campus is a distinct part of the area’s institutional history. Historical photographs and records should be interpreted with respect for the people who lived and worked there.",
+      "The hospital's development is also part of the history of nearby landscapes and public infrastructure. The Gate House is a former hospital-related building repurposed as a museum. Archival photographs are valuable records, but they do not necessarily explain how the institution operated or how people experienced it. Current healthcare campus access is restricted; the MED entries are for historical interpretation, not directions into restricted areas."
+    ],
+    null
+  ],
+  [
+    "A schoolhouse preserved",
+    7,
+    [
+      "The restored schoolhouse documents the history of education for Black children in Sykesville. Preservation Maryland photographed its interior in 2015, providing a view of the restored classroom.",
+      "The interior image from Preservation Maryland is a documented 2015 photograph of the restored classroom, not a photograph of the school during its operating years. This distinction is important. The museum's surviving building and interpretive displays help visitors understand the educational history of the community while keeping the original historical period separate from later restoration."
+    ],
+    "https://commons.wikimedia.org/wiki/File:Sykesville_Historic_Colored_Schoolhouse,_interior_(21591698302).jpg"
+  ],
+  [
+    "Springfield Presbyterian Church",
+    16,
+    [
+      "The church is a nationally registered historic building, listed in 1986. Photographs of its exterior document its architecture and setting.",
+      "The National Register listing documents its architectural and historical significance. Use photographs from the Commons collection to identify exterior details, but distinguish recent images from photographs taken during earlier periods. The church's presence within the town's historic landscape makes it a useful comparison with the commercial buildings and with institutional sites."
+    ],
+    "https://apps.mht.maryland.gov/nr/NRDetail.aspx?NRID=962"
+  ],
+  [
+    "The bank at 7600 Main Street",
+    10,
+    [
+      "At the southern end of Main Street is a building that illustrates an important change in Sykesville's economy. The Gate House Museum records that the First National Bank opened here in 1907 and closed in 1913. Rather than disappear when the bank failed to remain in business, the structure was reused, and by 1923 a meat company occupied it.",
+      "The later history is far less institutional. The museum identifies a liquor store operating between 1966 and 1972 and an office conversion in 1979. These dates reveal the small scale of commercial change that rarely makes it into broad town histories. A business name on a photograph may tell us about a single period, not the age of the structure.",
+      "Compare older storefront photographs in the museum collection with the present address. The façade, entrance and upper level are useful points of reference. The address point in MED identifies the property, while individual businesses' occupancy dates are supported by the museum's documented chronology."
+    ],
+    "https://www.thegatehousemuseum.com/7600-main-street"
+  ],
+  [
+    "The McDonald Block and the 1937 fire",
+    11,
+    [
+      "The Gate House Museum traces the original McDonald Block at 7602 Main Street to 1878. Its story is inseparable from the fire of 1937, an event that altered multiple neighboring commercial buildings. The present storefront should therefore not be treated as an intact 1878 structure merely because the address dates that far back.",
+      "The building's subsequent occupants included a plumbing business. By 1983, the museum's timeline identifies Betty's Country Shop. These shops are important in understanding the town's shift from businesses providing everyday local services toward specialty retail and a destination-oriented downtown.",
+      "A map can show that a building sits on the same lot through different decades, yet it may not show whether the walls survived a fire or a later reconstruction. Historic photographs, business notices and the museum's address-level research supply the missing information. The documented 1878 building and subsequent reconstruction are separate chapters of the same property."
+    ],
+    "https://www.thegatehousemuseum.com/7602-main-street"
+  ],
+  [
+    "From barber chairs to bicycles: 7604 Main",
+    26,
+    [
+      "At 7604 Main Street, the Gate House Museum records several successive small businesses, including barbering, bicycle-related retail and model trains. Their shared location is a reminder that commercial buildings can remain useful long after the first purpose for which they were occupied has changed.",
+      "Rather than looking at downtown only as a directory of contemporary stores, the address history allows a visitor to follow successive generations of local business. The forms of work changed: personal services, sales and specialty hobbies each required a different interior arrangement. The storefront's street-facing character continued to serve those businesses.",
+      "Old signage and dated window displays can help identify a particular time, but they are not a substitute for the occupancy records. The museum's page is the starting point for linking the building to its documented proprietors and uses. The precise opening and closing dates should be checked there rather than inferred from the current storefront."
+    ],
+    "https://www.thegatehousemuseum.com/7604-main-street"
+  ],
+  [
+    "7606 Main Street: mail, music and a pool hall",
+    27,
+    [
+      "The museum's history of 7606 Main Street describes a building that once accommodated postal services, followed by uses associated with confectionery, music and carpentry. Such a mix of activities illustrates the practical character of a compact commercial downtown. Local residents could complete errands and find entertainment without traveling far.",
+      "The 1937 fire affected the surrounding block, and the property later became associated with a pool hall that remained until 1963. Later occupants included framing, religious and restaurant uses. These successive functions reveal changes in the social and commercial life of Sykesville, not simply changes to a business directory.",
+      "The building is particularly useful for an address-based history project because its appearance alone cannot tell the full story. A dated photograph of a shop window may document one use, while the museum chronology provides the earlier and later context. The physical building and its occupancy history deserve separate treatment."
+    ],
+    "https://www.thegatehousemuseum.com/7606-main-street"
+  ],
+  [
+    "The firehouse that became a commercial building",
+    12,
+    [
+      "The Gate House Museum's research at 7610 Main Street records a warehouse that served the community as a firehouse. A 1924 Sanborn map and historical photograph of a fire engine from 1933 help establish its earlier identity. It is a valuable case where a building's former public function is supported by more than a name in a recent business listing.",
+      "The fire department used the building until 1939. Later commercial uses included Bill's Crab House in 1983, seafood in 1987 and a coffee business in 1996. This sequence reflects the changing needs of a downtown where spaces designed for one task could be adapted to another.",
+      "When visiting Main Street, consider the building's access and street relationship alongside the museum images. These features may provide clues to its former warehouse and emergency-service role. Photographs cannot establish the full sequence on their own, so the dated museum record is the primary reference for the timeline."
+    ],
+    "https://www.thegatehousemuseum.com/7610-main-street"
+  ],
+  [
+    "The Mellor store and its restored storefront",
+    28,
+    [
+      "The former Mellor general store at 7568 Main Street dates to 1879 according to the Gate House Museum's building research. A local general store was an important part of the town's early commercial life, bringing together many goods under one roof rather than offering only one specialty.",
+      "The museum records a remodeling in 1921 that incorporated apartments. This is a useful example of the relationship between commerce and housing along Main Street, where the division between shopping and residential space was not always as sharp as it is in modern shopping centers.",
+      "A façade restoration in 2012 added another chapter to the building's history. Restoration can preserve or recover a building's visual character while leaving its present-day functions different from the original ones. Compare the exterior with the historic photographs and note which elements remain visible. The museum's photographs and chronology explain why this address matters beyond its current tenant."
+    ],
+    "https://www.thegatehousemuseum.com/7568-main-street"
+  ],
+  [
+    "The old bank vault at 7564 Main Street",
+    29,
+    [
+      "The Gate House Museum identifies 7564 Main Street with the Warfield bank, which operated between 1901 and 1930. A bank building was a sign that commercial activity in the town had become established enough to support formal financial services, even in a relatively compact downtown.",
+      "A remodeling in 1924 changed the building during the banking period. Later changes included the removal of grating in 1988. The museum records that the former bank vault could still be seen in 2019, a rare tangible link between the original commercial purpose and a later interior.",
+      "The vault is an example of an architectural feature that can survive even when a shop's name and function have changed completely. It is also a reason to distinguish the age of a building from the date of individual features. Public exterior views are useful for orientation, but interior access is dependent on permission and the museum's documentation."
+    ],
+    "https://www.thegatehousemuseum.com/7564-main-street"
+  ],
+  [
+    "The Arcade: hats, printing and groceries",
+    30,
+    [
+      "The building at 7566 Main Street, commonly associated with the Arcade, appears in the Gate House Museum's research through a series of very different uses. Its records identify a hat factory in 1917 and printing offices in 1924. The address is thus connected with small-scale manufacturing and publishing rather than retail alone.",
+      "An A&P grocery occupied space during the 1920s before moving across the street. Later, the building housed a film and video business from 1981 to 1987. The sequence reveals an evolution from early production and food retail to forms of twentieth-century entertainment and media.",
+      "Each occupant represents a separate stage in the property's history. A photograph showing the building's architecture does not necessarily show which of those uses was present at the time. The museum's dated records provide a way to interpret changes in signs, windows and shop entrances. This address is a useful stop in a walking exploration of the commercial district."
+    ],
+    "https://www.thegatehousemuseum.com/7566-main-street"
+  ],
+  [
+    "Lumber, coal and masonry at 7560 Main",
+    31,
+    [
+      "The Gate House Museum records a building associated with the Morrow and Warfield lumber and coal business at 7560 Main Street in 1907. In a railroad town, supplies used for building and heating had a close practical connection to the movement of freight and the growth of nearby homes and businesses.",
+      "The building's granite lower portion and brick upper portion are distinctive visual elements. Materials can help an observer identify it in a streetscape even when signs change, and they give the property a recognizable character within the historic district.",
+      "Historic businesses were frequently connected to several nearby properties, warehouses or delivery points. That is why the MED entry identifies this documented building rather than assigning every part of a business to a single unverified dot. The museum's address history and photographs form the basis for interpreting the physical structure. Present occupancy should be treated as a separate fact, especially where a building has been adapted."
+    ],
+    "https://www.thegatehousemuseum.com/7560-main-street"
+  ],
+  [
+    "7547 Main Street: the house that became Town House",
+    15,
+    [
+      "The Town House at 7547 Main Street connects the history of a former private residence with the civic history of Sykesville. The town purchased the property in 1968, according to the Gate House Museum's chronology. Its later role brought members of the public into a space that had once served a residential purpose.",
+      "During the 1970s and through 1997, the Room of History was associated with the property. A restoration in 1999 addressed historical paint colors. The building's earlier construction and remodeling chronology is less straightforward, and the museum distinguishes its research estimates from fully documented events.",
+      "Rather than simply assigning an exact construction date, this history follows the evidence through its different uses. The building's location on Main Street also illustrates how civic spaces can be inserted into a historically residential and commercial streetscape. The museum's record is the best starting point for investigating the house's former appearance."
+    ],
+    "https://www.thegatehousemuseum.com/7547-main-street"
+  ],
+  [
+    "The Gate House: a museum built through preservation",
+    6,
+    [
+      "The Gate House Museum occupies a former Springfield Hospital-related residence, a reminder that the history of Sykesville extends beyond Main Street. The property was originally connected to the hospital entrance and staff housing in the early twentieth century. Changes to roads and access eventually left the building without its former role.",
+      "Local preservation efforts brought the building back into use. The museum's history describes the community effort involved in saving and rehabilitating it, turning a comparatively modest structure into a place for collecting and interpreting the area's past.",
+      "Today its valuable contribution is not only the building itself but the address histories, photographs and research it makes available. For anyone researching what was formerly at a certain address, the collection offers a much stronger starting point than a modern map alone. The museum and hospital campus have different access rules; observe posted restrictions when exploring the surrounding area."
+    ],
+    "https://www.thegatehousemuseum.com/gate-house-museum-about-home"
+  ],
+  [
+    "Liberty Reservoir and the landscape beneath the water",
+    9,
+    [
+      "Liberty Reservoir represents a dramatic change in the landscape east of Eldersburg. Maryland's Department of Natural Resources records completion of the reservoir in 1954 and its first overflow in 1956. It is part of the Baltimore-area water supply system, covering approximately 3,100 acres.",
+      "The reservoir changed the geography of the North Branch Patapsco River valley. Roads, fields and stream corridors in earlier landscape records may no longer align with the visible shoreline. The modern water body therefore needs to be understood as constructed infrastructure as well as a place for outdoor activities.",
+      "Pre- and post-impoundment maps are useful tools for studying the transformation, although a photograph's date and source should always be checked. The MED timeline includes 1957 USDA aerial imagery, taken shortly after the reservoir filled, and later statewide aerial surveys. Water levels and vegetation vary over time, so apparent shoreline changes do not necessarily indicate permanent construction."
+    ],
+    "https://dnr.maryland.gov/fisheries/Pages/hotspots/liberty.aspx"
+  ],
+  [
+    "Piney Run Park: a new recreational landscape",
+    8,
+    [
+      "Carroll County's Piney Run Park opened in 1974 and developed around a roughly 300-acre lake. The county describes the park as a large area of open space with trails and recreation facilities. Unlike buildings on Main Street that changed use over many decades, this site illustrates a large-scale transformation into a county recreational landscape.",
+      "The lake, wooded areas and paths form a distinct part of the region's development history. Aerial photographs of different decades can be used to explore changes around the lake, especially the relationship of the shoreline to roads and nearby development.",
+      "When comparing photographs, distinguish seasonal variations in water levels and foliage from lasting changes in land use. Older black-and-white imagery may be harder to interpret than a recent orthophoto, but it should remain the original historical evidence. The county's park information is the key source for the park's public history and current access rules."
+    ],
+    "https://ccgprod2.carrollcountymd.gov/government/directory/recreation-parks/"
+  ],
+  [
+    "The 1868 flood and Sykesville's shifting center",
+    3,
+    [
+      "Sykesville's historic relationship with the Patapsco River came with serious risks. The town's preservation guidelines discuss the flood of 1868, which destroyed buildings including the old hotel. It was a major event in the evolution of the town, not merely a change in the appearance of its riverbanks.",
+      "Rebuilding and later commercial activity helped shape the surviving Main Street district. The railroad remained significant, with the station dating to 1883. Later changes included the highway bypass in the 1960s and another period of flooding associated with Hurricane Agnes in 1972.",
+      "The surviving buildings represent several stages of rebuilding and adaptation rather than a single untouched moment in time. This is important when reading maps: a structure appearing at the same approximate location on two maps may have been replaced between them. The town's historic district guidelines and the museum's documented research help connect surviving buildings with the events that shaped their setting."
+    ],
+    "https://www.townofsykesville.gov/DocumentCenter/View/367/Downtown-Historic-District-Commission-Guidelines-PDF#page=12"
+  ],
+  [
+    "Eldersburg before the shopping centers",
+    2,
+    [
+      "Carroll County's Freedom Community Comprehensive Plan describes Eldersburg's history as a crossroads settlement connected to Liberty Road and regional travel. The place name is traditionally associated with John Elder. Taverns, shops and other services developed around the route before the suburban commercial corridor familiar today.",
+      "This earlier landscape is important because the current road network and the large parking lots can obscure the smaller settlement that preceded them. Older aerial surveys show the relationship between fields, roads and scattered buildings in a way that modern navigation maps do not.",
+      "Later growth introduced shopping centers and residential subdivisions at a scale very different from the original crossroads. The county plan helps place the earlier settlement within a broader history of the Freedom area. It does not identify the original occupants of every individual parcel. For a specific house or business, the next step is to consult dated plats, planning records, historic directories and photographs rather than guessing from the map."
+    ],
+    "https://www.carrollcountymd.gov/media/3269/2018-freedom-community-comprehensive-plan-adopted-10-10-18b.pdf#page=23"
+  ]
+];
+</script><script>'use strict';
+const $=s=>document.querySelector(s), H=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x])), num=n=>n.toLocaleString('en-US');
+const GIS='https://services.arcgis.com/Uf0DiYpD9NOFO5YH/ArcGIS/rest/services/AddressPoints_CarrollCounty/FeatureServer/0';
+const MD='https://mdgeodata.md.gov/imagery/rest/services/';
+const WIKI='https://commons.wikimedia.org/w/api.php';
+const map=L.map('map',{maxZoom:20,minZoom:9,zoomControl:true}).setView([39.398,-76.951],13);
+map.createPane('imagery');map.getPane('imagery').style.zIndex=210;
+map.createPane('names');map.getPane('names').style.zIndex=390;map.getPane('names').style.pointerEvents='none';
+const street=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,pane:'imagery',attribution:'© OpenStreetMap contributors'});
+const satellite=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,pane:'imagery',attribution:'Esri, Maxar, GIS User Community'});
+const names=L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}.png',{subdomains:'abcd',pane:'names',maxZoom:20,maxNativeZoom:20,attribution:'© OpenStreetMap contributors © CARTO'});
+const dates=[
+['1957','Historical/MD_USDA_57/ImageServer','USDA / MDOT SHA · black-and-white photograph mosaic','image'],
+['2005','NAIP/NAIPImagery2005/ImageServer','USDA NAIP · coverage varies','image'],
+['2006','NAIP/NAIPImagery2006/ImageServer','USDA NAIP · partial Maryland flight coverage','image'],
+['2007','NAIP/NAIPImagery2007/ImageServer','USDA NAIP · coverage varies','image'],
+['2009','NAIP/NAIPImagery2009/ImageServer','USDA NAIP aerial photography','image'],
+['2011','NAIP/NAIPImagery2011/ImageServer','USDA NAIP aerial photography','image'],
+['2013','NAIP/NAIPImagery2013/ImageServer','USDA NAIP aerial photography','image'],
+['2015','NAIP/NAIPImagery2015/ImageServer','USDA NAIP aerial photography','image'],
+['2017','NAIP/NAIPImagery2017/ImageServer','USDA NAIP aerial photography','image'],
+['2018','NAIP/NAIPImagery2018/ImageServer','USDA NAIP aerial photography','image'],
+['2021','NAIP/NAIPImagery2021/ImageServer','USDA NAIP aerial photography','image'],
+['2022–23','SixInch/SixInchImagery2022_2023/MapServer','MD iMAP / DoIT · 6-inch regional survey, flight year varies','dynamic'],
+['2025','SixInch/SixInchImagery/ImageServer','MD iMAP / DoIT · 2025 Northern Western Shore flight includes Carroll County','image'],
+['Current','', 'Esri World Imagery · acquisition dates vary','sat']
+];
+let activeLayer=null,isStreet=false,timelineError=false;
+const range=$('#timeline');range.max=dates.length-1;range.value=dates.length-2;
+const layers=dates.map(d=>d[3]==='sat'?satellite:d[3]==='dynamic'?L.esri.dynamicMapLayer({url:MD+d[1],pane:'imagery',format:'jpg',attribution:'MD iMAP / DoIT',opacity:1}):L.esri.imageMapLayer({url:MD+d[1],pane:'imagery',format:'jpg',attribution:d[2],opacity:1}));
+function updateLabels(){if($('#labels').checked&&!isStreet){if(!map.hasLayer(names))names.addTo(map)}else if(map.hasLayer(names))map.removeLayer(names);updateMapFeatures()}
+function setDate(){const i=Number(range.value),d=dates[i];timelineError=false;if(activeLayer)map.removeLayer(activeLayer);isStreet=false;activeLayer=layers[i];activeLayer.addTo(map);$('#toggle').textContent='Street map';$('#year').textContent=d[0]+(d[0]==='Current'?' imagery':' aerial');$('#flight').innerHTML=d[1]?'<a href="'+MD+d[1]+'" target="_blank" rel="noopener">'+H(d[2])+'</a>':H(d[2]);$('#note').textContent='Captured surveys only. Gaps between flights are not simulated. Names and address points reflect modern records.';if($('#enhance').checked||$('#tint').checked)$('#note').textContent+=' Enhancement is a display adjustment, not AI restoration or documented original color.';updateLabels()}
+layers.forEach(l=>l.on('error tileerror',()=>{if(activeLayer===l&&!timelineError){timelineError=true;$('#note').textContent='This survey could not load for the current view. Try another date or Current imagery; missing imagery is not filled with a different year.'}}));
+dates.forEach((d,i)=>{const b=document.createElement('button');b.className='tick';b.textContent=d[0];b.onclick=()=>{range.value=i;setDate()};$('#ticks').append(b)});
+range.oninput=setDate;$('#toggle').onclick=()=>{if(isStreet){setDate();return}if(activeLayer)map.removeLayer(activeLayer);activeLayer=street;street.addTo(map);isStreet=true;$('#toggle').textContent='Aerial map';$('#year').textContent='Modern street map';$('#flight').textContent='OpenStreetMap';$('#note').textContent='Modern map – return to the aerial view to change historical dates.';updateLabels()};
+$('#labels').onchange=updateLabels;$('#enhance').onchange=()=>{$('#map').classList.toggle('enhanced',$('#enhance').checked);$('#note').textContent='Display contrast and saturation adjustment only; no generated or reconstructed details.'};$('#tint').onchange=()=>{$('#map').classList.toggle('mono-tint',$('#tint').checked);$('#note').textContent='Optional artistic warm tint. Not historically verified color or AI reconstruction.'};
+const norm=s=>String(s??'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\b(street|road|avenue|drive|court|lane|circle|boulevard|place|terrace|parkway|highway|trail)\b/g,v=>({street:'st',road:'rd',avenue:'ave',drive:'dr',court:'ct',lane:'ln',circle:'cir',boulevard:'blvd',place:'pl',terrace:'ter',parkway:'pkwy',highway:'hwy',trail:'trl'}[v])).replace(/\s+/g,' ').trim();
+const addressFor={0:'6400 RIDGE RD',4:'7618 MAIN ST',6:'7282 COOPER DR',7:'524 SCHOOLHOUSE RD',8:'30 MARTZ RD',16:'7300 SPOUT HILL RD',20:'1438 LIBERTY RD',25:'1333 LIBERTY RD',10:'7600 MAIN ST',11:'7602 MAIN ST',12:'7610 MAIN ST',13:'7609 MAIN ST',14:'731 OKLAHOMA AVE',15:'7547 MAIN ST',18:'1702 LIBERTY RD',26:'7604 MAIN ST',27:'7606 MAIN ST',28:'7568 MAIN ST',29:'7564 MAIN ST',30:'7566 MAIN ST',31:'7560 MAIN ST'};
+const osmAliases={3:['sykesville'],4:['sykesville station','sykesville railroad station','sykesville b&o railroad station'],5:['springfield hospital center'],6:['gate house museum','gatehouse museum'],7:['sykesville schoolhouse museum','historic sykesville colored schoolhouse','sykesville historic colored schoolhouse'],8:['piney run park'],9:['liberty reservoir'],16:['springfield presbyterian church'],17:['roy rogers'],20:['popeyes','popeyes louisiana kitchen'],25:['burger king']};
+const curated=places.map((p,i)=>({id:'h'+i,type:'history',title:p[0],subtitle:p[3],query:norm(p[0]+' '+(addressFor[i]||'')+' '+p[3]+' '+p[4]),index:i,lat:null,lng:null,quality:'Exact address not yet matched'}));
+const addresses=[],pois=[],addressKeys=new Set(),poiKeys=new Set();
+let gisComplete=false,gisError=false,osmComplete=false,selected=null,selectionMarker=null,landmarksLayer=L.layerGroup().addTo(map),localLayer=L.layerGroup().addTo(map);
+function resolveCurated(){const byAddress=new Map();for(const a of addresses){const k=norm(a.base);if(!byAddress.has(k))byAddress.set(k,[]);byAddress.get(k).push(a)}
+for(const c of curated){const a=addressFor[c.index];if(a){const matches=byAddress.get(norm(a))||[];const distinct=matches.filter((x,i)=>!matches.slice(0,i).some(y=>Math.hypot(x.lat-y.lat,x.lng-y.lng)<.00005));if(distinct.length===1){const p=distinct[0];Object.assign(c,{lat:p.lat,lng:p.lng,quality:'Carroll County GIS address point',geoSource:GIS})}}if(c.lat===null&&osmAliases[c.index]){const match=pois.filter(p=>osmAliases[c.index].includes(norm(p.title)));if(match.length===1){Object.assign(c,{lat:match[0].lat,lng:match[0].lng,quality:match[0].quality,geoSource:match[0].geoSource})}}}
+updateMapFeatures();if(selected?.type==='history'&&selected.lat!=null&& !selectionMarker){showSelection(selected,false)}}
+function status(){const count=addresses.length+pois.length+curated.length;$('#catalogStatus').textContent=num(count)+' searchable records · '+(gisComplete?'GIS loaded':gisError?'GIS service unavailable; retrying on search':'loading addresses…')+(osmComplete?' · named places loaded':'');if(document.activeElement===$('#search'))suggest()}
+function getJSON(url,ms=22000){return fetch(url,{signal:AbortSignal.timeout(ms)}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()}).then(j=>{if(j.error)throw Error(j.error.message||'API error');return j})}
+const fields='OBJECTID,Full_Addre,City,ZIPCODE,ST_NUMBER,ST_NAME,ST_TYPE,ST_PREFIX,ST_SUFFIX,ST_NUM_SUF,UNIT_TYPE,UNIT_NUMBE';
+function gquery(o){return getJSON(GIS+'/query?'+new URLSearchParams({f:'json',...o}))}
+function addRows(rows){for(const f of rows){const a=f.attributes||{},g=f.geometry;if(!g||!Number.isFinite(g.x)||!Number.isFinite(g.y)||Math.abs(g.x)>180||g.y<30||g.y>50)continue;const base=[String(a.ST_NUMBER||'')+String(a.ST_NUM_SUF||''),a.ST_PREFIX,a.ST_NAME,a.ST_TYPE,a.ST_SUFFIX].filter(Boolean).join(' ').trim();const title=(a.Full_Addre||[base,a.UNIT_TYPE,a.UNIT_NUMBE].filter(Boolean).join(' ')).trim();const k=norm(title)+'|'+norm(a.City);if(!title||addressKeys.has(k))continue;addressKeys.add(k);addresses.push({id:'a'+a.OBJECTID,type:'address',title,base:base||title,subtitle:[a.City,'MD',a.ZIPCODE].filter(Boolean).join(' '),query:norm(title+' '+base+' '+a.City+' '+a.ZIPCODE),lat:g.y,lng:g.x,quality:'Carroll County GIS address point',geoSource:GIS})}}
+let addressBusy=false;
+async function loadAddresses(){if(addressBusy||gisComplete)return;addressBusy=true;gisError=false;try{const where="ZIPCODE LIKE '21784%' OR UPPER(City) IN ('SYKESVILLE','ELDERSBURG')";const ids=await gquery({where,returnIdsOnly:'true'});if(!Array.isArray(ids.objectIds))throw Error('No address IDs');const list=ids.objectIds.sort((a,b)=>a-b);for(let i=0;i<list.length;i+=2400){const chunks=[];for(let k=i;k<Math.min(i+2400,list.length);k+=600)chunks.push(list.slice(k,Math.min(k+600,i+2400,list.length)));const res=await Promise.all(chunks.map(c=>gquery({objectIds:c.join(','),outFields:fields,returnGeometry:'true',outSR:'4326'})));res.forEach(j=>addRows(j.features||[]));status();resolveCurated();await new Promise(r=>setTimeout(r,100))}gisComplete=true;try{localStorage.setItem('med-gis-v4',JSON.stringify({at:Date.now(),rows:addresses}))}catch{}}
+catch(e){gisError=true;console.warn('County address catalog:',e)}finally{addressBusy=false;status();resolveCurated()}}
+try{const c=JSON.parse(localStorage.getItem('med-gis-v4')||'null');if(c&&Date.now()-c.at<7*864e5&&Array.isArray(c.rows)){for(const a of c.rows){addresses.push(a);addressKeys.add(norm(a.title)+'|'+norm(a.subtitle.split(' MD')[0]))}gisComplete=true}}catch{}
+async function loadPOI(){const q='[out:json][timeout:25];(nwr["name"]["amenity"](39.337,-77.035,39.447,-76.856);nwr["name"]["shop"](39.337,-77.035,39.447,-76.856);nwr["name"]["tourism"](39.337,-77.035,39.447,-76.856);nwr["name"]["historic"](39.337,-77.035,39.447,-76.856);nwr["name"]["leisure"](39.337,-77.035,39.447,-76.856);nwr["name"]["natural"](39.337,-77.035,39.447,-76.856);nwr["name"]["railway"](39.337,-77.035,39.447,-76.856););out center;';for(const url of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){try{const j=await getJSON(url+'?data='+encodeURIComponent(q),40000);for(const f of j.elements||[]){const lat=f.lat??f.center?.lat,lng=f.lon??f.center?.lon,t=f.tags||{};if(!t.name||!Number.isFinite(lat)||!Number.isFinite(lng))continue;const key=norm(t.name)+'|'+lat.toFixed(4)+'|'+lng.toFixed(4);if(poiKeys.has(key))continue;poiKeys.add(key);const subtitle=String(t.amenity||t.shop||t.tourism||t.historic||t.leisure||t.natural||t.railway||'Named place').replace(/_/g,' ');const address=[t['addr:housenumber'],t['addr:street']].filter(Boolean).join(' ');pois.push({id:'o'+f.type+f.id,type:'poi',title:t.name,subtitle,address,query:norm(t.name+' '+subtitle+' '+address),lat,lng,quality:f.type==='node'?'OpenStreetMap mapped point':'OpenStreetMap feature center',geoSource:'https://www.openstreetmap.org/'+f.type+'/'+f.id})}osmComplete=true;break}catch(e){console.warn('Named map data',e)}}status();resolveCurated()}
+function inMap(p,b){return p.lat!==null&&b.contains([p.lat,p.lng])}
+function updateMapFeatures(){if(!map||!landmarksLayer)return;const z=map.getZoom(),b=map.getBounds().pad(.15),label=$('#labels').checked;landmarksLayer.clearLayers();localLayer.clearLayers();for(const p of curated){if(!inMap(p,b))continue;if(z<13&&p.index>9)continue;const m=L.circleMarker([p.lat,p.lng],{radius:z>=16?7:5,color:'#f5ffe8',weight:2,fillColor:'#d9ae62',fillOpacity:1});m.bindTooltip(H(p.title),{className:'med-label',direction:'top',permanent:label&&z>=16,offset:[0,-6]});m.on('click',()=>showSelection(p));m.addTo(landmarksLayer)}
+if(z>=15){const center=map.getCenter(),near=pois.filter(p=>inMap(p,b)&&!curated.some(c=>c.lat!==null&&norm(c.title).includes(norm(p.title))&&Math.hypot(c.lat-p.lat,c.lng-p.lng)<.0003)).sort((a,b)=>center.distanceTo([a.lat,a.lng])-center.distanceTo([b.lat,b.lng]));for(const p of near.slice(0,z>=17?110:35)){const m=L.circleMarker([p.lat,p.lng],{radius:4,color:'#c5eee4',weight:1,fillColor:'#4b9d93',fillOpacity:.9});m.bindTooltip(H(p.title),{className:'med-label',direction:'top',permanent:label&&z>=17&&near.indexOf(p)<35});m.on('click',()=>showSelection(p));m.addTo(localLayer)}}
+if(z>=18&&label){const center=map.getCenter(),near=addresses.filter(p=>inMap(p,b)).sort((a,b)=>center.distanceTo([a.lat,a.lng])-center.distanceTo([b.lat,b.lng]));const used=[];for(const p of near.slice(0,180)){const xy=map.latLngToContainerPoint([p.lat,p.lng]);if(used.some(v=>Math.abs(v.x-xy.x)<70&&Math.abs(v.y-xy.y)<22))continue;used.push(xy);const m=L.circleMarker([p.lat,p.lng],{radius:3,color:'#e4f2da',weight:1,fillOpacity:.65});m.bindTooltip(H(p.base.match(/^\S+/)?.[0]||p.title),{permanent:true,className:'address-label',direction:'top',offset:[0,-2]});m.on('click',()=>showSelection(p));m.addTo(localLayer);if(used.length>90)break}}}
+map.on('moveend zoomend',updateMapFeatures);
+let matches=[],activeIndex=0,remoteTimer=null;
+function score(p,q){const title=norm(p.title),tokens=q.split(' ');if(!tokens.every(t=>p.query.includes(t)))return -1;return (title===q?120:title.startsWith(q)?80:title.includes(q)?55:20)+ (p.type==='history'?30:p.type==='poi'?20:0)}
+function suggest(){const q=norm($('#search').value),box=$('#suggestions');if(!q){matches=curated.slice(0,8)}else matches=[...curated,...pois,...addresses].map(p=>[p,score(p,q)]).filter(a=>a[1]>=0).sort((a,b)=>b[1]-a[1]||a[0].title.localeCompare(b[0].title)).slice(0,12).map(a=>a[0]);activeIndex=Math.min(activeIndex,Math.max(0,matches.length-1));drawSuggestions();if(q.length>=3&&!gisComplete&&!addressBusy){clearTimeout(remoteTimer);remoteTimer=setTimeout(()=>loadAddresses(),700)}}
+function drawSuggestions(){const box=$('#suggestions');box.replaceChildren();const info=document.createElement('div');info.className='catalog-status';info.textContent=num(curated.length+addresses.length+pois.length)+' records · '+(gisComplete?'local catalog':'catalog loading / partial');box.append(info);if(!matches.length){const x=document.createElement('div');x.className='catalog-status';x.textContent='No matches. Try a street, street number, or business name.';box.append(x)}matches.forEach((p,i)=>{const b=document.createElement('button');b.type='button';b.className='suggestion'+(i===activeIndex?' active':'');b.setAttribute('role','option');b.setAttribute('aria-selected',String(i===activeIndex));b.id='opt'+i;b.innerHTML='<b>'+H(p.title)+'</b><small>'+H(p.type==='history'?'Historical landmark · '+p.subtitle:p.type==='poi'?'Named place · '+p.subtitle:p.subtitle+' · GIS address')+'</small>';b.onpointerdown=e=>e.preventDefault();b.onclick=()=>choose(p);box.append(b)});box.hidden=false;$('#search').setAttribute('aria-expanded','true');if(matches.length)$('#search').setAttribute('aria-activedescendant','opt'+activeIndex)}
+function hideSuggestions(){$('#suggestions').hidden=true;$('#search').setAttribute('aria-expanded','false');$('#search').removeAttribute('aria-activedescendant')}
+function choose(p){$('#search').value=p.title;hideSuggestions();$('#search').blur();closeLibrary();showSelection(p)}
+$('#search').onfocus=suggest;$('#search').oninput=()=>{activeIndex=0;suggest()};$('#search').onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();activeIndex=Math.max(0,Math.min(matches.length-1,activeIndex+(e.key==='ArrowDown'?1:-1)));drawSuggestions();$('#opt'+activeIndex)?.scrollIntoView({block:'nearest'})}else if(e.key==='Enter'&&matches[activeIndex]){e.preventDefault();choose(matches[activeIndex])}else if(e.key==='Escape')hideSuggestions()};document.addEventListener('pointerdown',e=>{if(!e.target.closest('.searchwrap'))hideSuggestions()});
+function sourceList(items){const ul=document.createElement('ul');ul.className='sources';const seen=new Set();for(const [label,url] of items){if(!url||seen.has(url))continue;seen.add(url);const li=document.createElement('li'),a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.textContent=label+' ↗';li.append(a);ul.append(li)}return ul}
+const photoDialog=$('#photoViewer');let viewerItems=[],viewerIndex=0;function openPhoto(items,i){viewerItems=items;viewerIndex=i;renderViewer();if(!photoDialog.open)photoDialog.showModal()}function renderViewer(){const p=viewerItems[viewerIndex];if(!p)return;photoDialog.querySelector('img').src=p.url||p.thumb;$('#viewerCaption').replaceChildren(document.createTextNode(p.title+' · '+p.credit+' · '));const a=document.createElement('a');a.href=p.source;a.target='_blank';a.rel='noopener';a.textContent='Image source & rights';$('#viewerCaption').append(a);$('#prevPhoto').disabled=viewerIndex<=0;$('#nextPhoto').disabled=viewerIndex>=viewerItems.length-1}
+$('#prevPhoto').onclick=()=>{if(viewerIndex>0){viewerIndex--;renderViewer()}};$('#nextPhoto').onclick=()=>{if(viewerIndex<viewerItems.length-1){viewerIndex++;renderViewer()}};$('#closePhoto').onclick=()=>photoDialog.close();photoDialog.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')$('#prevPhoto').click();if(e.key==='ArrowRight')$('#nextPhoto').click()});
+const photoSeed=[
+{title:'Main Street, Sykesville — 1913 postcard',thumb:'https://static.wixstatic.com/media/6bd520_782b397ce9064d8b80abd1d722c14d4f~mv2.jpg',url:'https://static.wixstatic.com/media/6bd520_782b397ce9064d8b80abd1d722c14d4f~mv2.jpg',source:'https://www.thegatehousemuseum.com/7604-main-street',credit:'Gate House Museum collection · 1913 postcard (public domain)',group:'Sykesville',related:[3,10,11,26,27]},
+{title:'1911 Sanborn fire insurance map — Lower Main Street',thumb:'https://static.wixstatic.com/media/6bd520_187126cc66934ce4a0f0dbc05c4c3a74~mv2.png',url:'https://static.wixstatic.com/media/6bd520_187126cc66934ce4a0f0dbc05c4c3a74~mv2.png',source:'https://www.thegatehousemuseum.com/7604-main-street',credit:'Sanborn Map Company · 1911 public-domain map, Gate House Museum',group:'Sykesville',related:[10,11,26,27],kind:'map'},
+{title:'1924 Sanborn fire insurance map — first block',thumb:'https://static.wixstatic.com/media/6bd520_024a7986470742b4af47aa75f220873e~mv2.jpg',url:'https://static.wixstatic.com/media/6bd520_024a7986470742b4af47aa75f220873e~mv2.jpg',source:'https://www.thegatehousemuseum.com/7604-main-street',credit:'Sanborn Map Company · 1924 public-domain map, Gate House Museum',group:'Sykesville',related:[10,11,12,26,27],kind:'map'}
+];
+const mallPhotos=[['1/28431.jpg','Mall entrance'],['1/md/28411.jpg','Main concourse'],['2/md/28412.jpg','Peebles corridor'],['6/md/28416.jpg','Interior walkway'],['4/md/28414.jpg','Skylit concourse'],['9/md/28419.jpg','Mall directory']].map(([path,title])=>({title:'Carrolltown Mall — '+title,thumb:'https://md.reel-scout.com/up_images/'+path,url:'https://md.reel-scout.com/up_images/'+path,source:'https://rs.locationshub.com/location_detail.aspx?id=041-2148',credit:'Maryland location archive · date unspecified; rights retained by source',group:'Eldersburg',related:[0,1,21,22,23,24]}));
+const photoDB=[...photoSeed,...mallPhotos],photoSeen=new Set(photoDB.map(p=>p.thumb)),photoFailures=new Set(),photoLoaded=new Set();let archiveRunning=false,archiveDone=false,archiveError=0,archiveCount=0;
+function clean(s){return new DOMParser().parseFromString(s||'','text/html').body.textContent.trim()}
+function parseWiki(j,group){const added=[];for(const page of Object.values(j.query?.pages||{})){const i=page.imageinfo?.[0];if(!i?.thumburl||!i.descriptionurl||!/^image\/(jpeg|png|tiff|webp)$/.test(i.mime||''))continue;const title=page.title.replace(/^File:/,'').replace(/_/g,' ').replace(/\.(jpg|jpeg|png|tif|tiff|webp)$/i,'');const m=i.extmetadata||{};const license=clean(m.LicenseShortName?.value);if(!license||!/(CC|public domain|PD|GFDL|copyrighted free)/i.test(license))continue;const kind=/\b(map|diagram|logo|seal|flag|drawing|blueprint|coat of arms)\b/i.test(title)?'map':'photo';const p={title,thumb:i.thumburl,url:i.thumburl,source:i.descriptionurl,credit:[clean(m.Artist?.value).slice(0,160),license,clean(m.DateTimeOriginal?.value||m.DateTime?.value).slice(0,45)].filter(Boolean).join(' · '),group,kind,key:i.sha1||page.pageid};added.push(p)}return added}
+async function wiki(params){return getJSON(WIKI+'?'+new URLSearchParams({origin:'*',action:'query',format:'json',...params}),25000)}
+const wikiProps={prop:'imageinfo',iiprop:'url|extmetadata|mime|sha1',iiurlwidth:'640'};
+function mergePhotos(items){for(const p of items){if(photoSeen.has(p.key)||photoSeen.has(p.thumb)||photoDB.length>=650)continue;photoSeen.add(p.key);photoSeen.add(p.thumb);photoDB.push(p)}archiveCount=photoDB.filter(p=>p.kind!=='map'&&!photoFailures.has(p.thumb)).length;updateArchiveStatus()}
+async function collectArchive(){if(archiveRunning||archiveDone)return;archiveRunning=true;const queue=[['Sykesville, Maryland','Sykesville',0],['Eldersburg, Maryland','Eldersburg',0],['Sykesville Historic District','Sykesville',0],['Springfield Presbyterian Church, Sykesville','Sykesville',0],['Old Main Line Visitor Center and Post Office','Sykesville',0],['Historic Sykesville Colored Schoolhouse','Sykesville',0],['Sykesville Church, St. Joseph Catholic Community','Sykesville',0],['Liberty Reservoir','Nearby watershed',0],['Piney Run Park','Eldersburg',0],['Patapsco Valley State Park','Nearby Patapsco region',1]];
+const catsSeen=new Set();try{for(let at=0;at<queue.length&&at<75&&photoDB.length<650;at++){const [cat,group,depth]=queue[at];if(catsSeen.has(cat))continue;catsSeen.add(cat);try{let next={};do{const j=await wiki({generator:'categorymembers',gcmtitle:'Category:'+cat,gcmtype:'file',gcmlimit:'50',...wikiProps,...next});mergePhotos(parseWiki(j,group));next=j.continue||{}}while(next.gcmcontinue&&photoDB.length<650);if(depth<2&&!group.startsWith('Nearby')){let next={};do{const j=await wiki({list:'categorymembers',cmtitle:'Category:'+cat,cmtype:'subcat',cmlimit:'50',...next});for(const v of j.query?.categorymembers||[]){const c=v.title.replace('Category:','');if(!/people|births|deaths|unidentified|maps of|logos|flags|by year|by month/i.test(c))queue.push([c,group,depth+1])}next=j.continue||{}}while(next.cmcontinue&&queue.length<90)}}catch(e){archiveError++}if(at%3===0)await new Promise(r=>setTimeout(r,160))}
+const searchTerms=[['"Sykesville" Maryland','Sykesville'],['"Eldersburg" Maryland','Eldersburg'],['"Carrolltown" mall','Eldersburg'],['"Springfield Hospital" Maryland Sykesville','Sykesville'],['"Liberty Reservoir" Maryland','Nearby watershed'],['"Piney Run" Maryland','Eldersburg'],['"Sykesville" railroad','Sykesville'],['"Patapsco" Sykesville','Nearby Patapsco region']];
+for(const [q,g] of searchTerms){if(photoDB.length>=650)break;try{let next={};let n=0;do{const j=await wiki({generator:'search',gsrnamespace:'6',gsrlimit:'50',gsrsearch:q,...wikiProps,...next});mergePhotos(parseWiki(j,g));next=j.continue||{}}while(next.gsroffset&&++n<3&&photoDB.length<650)}catch{archiveError++}}
+for(const [lat,lng,group] of [[39.3673,-76.9702,'Sykesville'],[39.402,-76.951,'Eldersburg'],[39.414,-76.91,'Nearby watershed'],[39.411,-76.997,'Eldersburg']]){if(photoDB.length>=650)break;try{let next={};let n=0;do{const j=await wiki({generator:'geosearch',ggsnamespace:6,ggsprimary:'all',ggscoord:lat+'|'+lng,ggsradius:6500,ggslimit:50,...wikiProps,...next});mergePhotos(parseWiki(j,group));next=j.continue||{}}while(next.ggscontinue&&++n<4&&photoDB.length<650)}catch{archiveError++}}}finally{archiveDone=true;archiveRunning=false;updateArchiveStatus()}}
+function photoFigure(p,items,index,grid=false){const f=document.createElement('figure'),img=document.createElement('img');img.src=p.thumb;img.alt=p.title;img.loading='lazy';img.className=grid?'':'landmark-photo';img.onclick=()=>openPhoto(items,index);img.onload=()=>{photoLoaded.add(p.thumb);updateArchiveStatus()};img.onerror=()=>{photoFailures.add(p.thumb);f.remove();updateArchiveStatus()};const cap=document.createElement('figcaption');cap.className='caption';const title=document.createElement('b');title.textContent=p.title;const a=document.createElement('a');a.href=p.source;a.textContent='Source & rights ↗';a.target='_blank';a.rel='noopener';const credit=document.createElement('span');credit.className='credit';credit.textContent=p.credit+' · '+p.group;cap.append(title,document.createElement('br'),credit,document.createElement('br'),a);f.append(img,cap);return f}
+const photoQueries={0:'"Carrolltown" mall',3:'"Sykesville" downtown Maryland',4:'"Sykesville" railroad station',5:'"Springfield Hospital" Sykesville',6:'"Gate House Museum" Sykesville',7:'"Sykesville" schoolhouse',8:'"Piney Run" park Maryland',9:'"Liberty Reservoir" Maryland',14:'"Old Main Line Visitor Center" Sykesville',16:'"Springfield Presbyterian Church" Sykesville'};
+async function landmarkGallery(el,p){const gallery=document.createElement('section');gallery.innerHTML='<h3>Archive photographs</h3>';const hint=document.createElement('p');hint.className='muted';hint.textContent='Looking for photographs related to this place…';gallery.append(hint);el.append(gallery);let items=photoDB.filter(x=>x.related?.includes(p.index));const paint=()=>{if(!gallery.isConnected)return;gallery.querySelectorAll('figure').forEach(f=>f.remove());hint.textContent=items.length?'Photographs and historical documents. Check captions for the exact subject and date.':'No verified embedded photographs located for this address yet.';items.forEach((x,i)=>gallery.append(photoFigure(x,items,i)))};
+paint();const q=p.type==='history'?(photoQueries[p.index]||(addressFor[p.index]&&p.index>=10?'"'+addressFor[p.index].replace(' ST',' Street')+'" Sykesville':'')):'"'+p.title+'" Maryland';if(!q||p.type==='address')return;try{const j=await wiki({generator:'search',gsrnamespace:'6',gsrlimit:'12',gsrsearch:q,...wikiProps});const found=parseWiki(j,p.index===0?'Eldersburg':'Local location');mergePhotos(found);const known=new Set(items.map(x=>x.thumb));items=items.concat(found.filter(x=>!known.has(x.thumb)));paint()}catch{if(!items.length&&gallery.isConnected)hint.textContent='The archive service did not respond. No verified photograph is currently available.'}}
+function renderDetail(el,p,full=false){el.replaceChildren();const kicker=document.createElement('div');kicker.className='panel-kicker';kicker.textContent=p.type==='history'?p.subtitle:p.type==='address'?'Public address point':'Named map feature';const title=document.createElement(full?'h1':'h2');title.textContent=p.title;el.append(kicker,title);const loc=document.createElement('p');loc.className='notice';loc.textContent=p.lat==null?'Exact location is not independently matched. No pin displayed.':p.quality+' · '+p.lat.toFixed(5)+', '+p.lng.toFixed(5);el.append(loc);
+if(p.type==='history'){const x=document.createElement('p');x.textContent=places[p.index][4];el.append(x);const related=essays.filter(a=>a[1]===p.index);if(full){for(const a of related){const h=document.createElement('h2');h.textContent=a[0];el.append(h);for(const body of a[2]){const t=document.createElement('p');t.textContent=body;el.append(t)}}}else if(related.length){const b=document.createElement('button');b.textContent='Read full history';b.onclick=()=>openReader(p);el.append(b)}landmarkGallery(el,p);const h=document.createElement('h3');h.textContent='Sources & public records';el.append(h,sourceList([...places[p.index][5],...related.map(a=>['Article reference',a[3]]),...(p.geoSource?[['Location record',p.geoSource]]:[])]))}
+else{const a=document.createElement('p');a.textContent=p.type==='address'?'Carroll County’s public GIS identifies this address. MED has no verified property-specific history or historical photo for this record yet. No owner or resident information is included.':'This named map place is from OpenStreetMap. Its former occupants and construction date are not independently verified.';el.append(a);if(p.type==='poi')landmarkGallery(el,p);const h=document.createElement('h3');h.textContent='Public record sources';el.append(h,sourceList([['Location record',p.geoSource],['Maryland real property records','https://sdat.dat.maryland.gov/RealProperty/Pages/default.aspx']]))}
+if(p.lat!=null){const h=document.createElement('h3');h.textContent='Imagery sources';const n=document.createElement('p');n.className='muted';n.textContent='Use the timeline to examine this location on historical aerial imagery. Google’s dated Street View is not available as a keyless embedded viewer; its source reference is listed below.';el.append(h,n,sourceList([['Google Street View reference (external source)','https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+p.lat+','+p.lng],['Maryland imagery archive',MD],['1990s aerial records (State Archives)','https://guide.msa.maryland.gov/pages/series.aspx?ID=T2839']]))}}
+function showSelection(p,fly=true){selected=p;$('#history').hidden=false;renderDetail($('#detail'),p);if(selectionMarker)map.removeLayer(selectionMarker);selectionMarker=null;if(p.lat!=null){selectionMarker=L.circleMarker([p.lat,p.lng],{radius:12,color:'#fff',weight:3,fillColor:'#e7ba58',fillOpacity:.85}).bindTooltip(H(p.title),{className:'med-label',permanent:true,direction:'top'}).addTo(map);if(fly)map.flyTo([p.lat,p.lng],Math.max(map.getZoom(),17),{duration:.7})}}
+$('#close').onclick=()=>{$('#history').hidden=true;if(selectionMarker){map.removeLayer(selectionMarker);selectionMarker=null}selected=null};$('#expand').onclick=()=>{if(selected)openReader(selected)};
+const lib=$('#library'),lb=$('#libraryBody');let screen='map';
+function openLibrary(title,type){screen=type;lib.hidden=false;$('#libraryTitle').textContent=title;lb.replaceChildren();$('#mapBtn').setAttribute('aria-pressed','false');$('#journalBtn').setAttribute('aria-pressed',String(type==='journal'));$('#archiveBtn').setAttribute('aria-pressed',String(type==='photo'));lib.scrollTop=0}
+function closeLibrary(){screen='map';lib.hidden=true;$('#mapBtn').setAttribute('aria-pressed','true');$('#journalBtn').setAttribute('aria-pressed','false');$('#archiveBtn').setAttribute('aria-pressed','false');map.invalidateSize()}
+$('#mapBtn').onclick=closeLibrary;$('#libraryClose').onclick=closeLibrary;
+function openReader(p){openLibrary('Landmark history','reader');const r=document.createElement('article');r.className='reader';const b=document.createElement('button');b.textContent='Locate on map';b.disabled=p.lat==null;b.onclick=()=>{closeLibrary();showSelection(p)};lb.append(b,r);renderDetail(r,p,true)}
+function openArticle(a){openLibrary('History journal','reader');const r=document.createElement('article');r.className='reader';const t=document.createElement('h1');t.textContent=a[0];r.append(t);for(const part of a[2]){const p=document.createElement('p');p.textContent=part;r.append(p)}const place=curated[a[1]],h=document.createElement('h3');h.textContent='Sources';r.append(h,sourceList([['Article reference',a[3]],...places[a[1]][5]]));const b=document.createElement('button');b.textContent='Open associated landmark';b.onclick=()=>openReader(place);r.append(b);lb.append(r);landmarkGallery(r,place)}
+function journal(){openLibrary('MED History Journal','journal');const info=document.createElement('p');info.className='muted';info.textContent=essays.length+' researched stories · documented properties, businesses and landscapes';const search=document.createElement('input');search.type='search';search.placeholder='Search articles…';const grid=document.createElement('div');grid.className='journal-grid';lb.append(info,search,grid);function paint(){const q=norm(search.value);grid.replaceChildren();essays.filter(a=>norm(a[0]+' '+places[a[1]][0]+' '+a[2].join(' ')).includes(q)).forEach(a=>{const c=document.createElement('article');c.className='article-card';const kicker=document.createElement('small');kicker.textContent=places[a[1]][3];const h=document.createElement('h2');h.textContent=a[0];const p=document.createElement('p');p.textContent=a[2][0].slice(0,210)+'…';const b=document.createElement('button');b.textContent='Read article';b.onclick=()=>openArticle(a);c.append(kicker,h,p,b);grid.append(c)})}search.oninput=paint;paint()}
+$('#journalBtn').onclick=journal;
+let archiveGrid=null,archiveStatus=null,photoSearch=null,photoCategory=null,photoLimit=48,renderedKeys=new Set(),filteredPhotos=[],morePhotos=null;
+function updateArchiveStatus(){if(screen!=='photo'||!archiveStatus?.isConnected)return;const available=photoDB.filter(p=>p.kind!=='map'&&!photoFailures.has(p.thumb)).length;archiveStatus.textContent=num(available)+' cataloged photo records · '+num(photoLoaded.size)+' images verified loaded in this browser'+(archiveRunning?' · searching local archives…':archiveDone?(archiveError?' · some collections unavailable':' · archive scan complete'):'');paintPhotos(false)}
+function paintPhotos(reset=false){if(screen!=='photo'||!archiveGrid?.isConnected)return;if(reset){archiveGrid.replaceChildren();renderedKeys.clear();photoLimit=48}const q=norm(photoSearch.value),type=photoCategory.value;filteredPhotos=photoDB.filter(p=>!photoFailures.has(p.thumb)&&norm(p.title+' '+p.group+' '+p.credit).includes(q)&&(type==='all'||(type==='maps'?p.kind==='map':p.kind!=='map'&&p.group===type)));const visible=filteredPhotos.slice(0,photoLimit);for(const [i,p] of visible.entries()){if(renderedKeys.has(p.thumb))continue;renderedKeys.add(p.thumb);archiveGrid.append(photoFigure(p,visible,i,true))}morePhotos.hidden=filteredPhotos.length<=photoLimit;morePhotos.textContent='Show more ('+num(Math.max(0,filteredPhotos.length-photoLimit))+' remaining)'}
+function archive(){openLibrary('Local Photo Archive','photo');const desc=document.createElement('p');desc.className='muted';desc.textContent='Embedded photos, postcards and historical documents from local collections and Wikimedia Commons. Open an image for a larger in-site view; source and rights are cited below it.';archiveStatus=document.createElement('p');archiveStatus.className='notice';const tools=document.createElement('div');tools.className='photo-toolbar';photoSearch=document.createElement('input');photoSearch.type='search';photoSearch.placeholder='Search photographs…';photoCategory=document.createElement('select');for(const [v,t] of [['all','All collections'],['Sykesville','Sykesville'],['Eldersburg','Eldersburg'],['Nearby watershed','Nearby watershed'],['Nearby Patapsco region','Nearby Patapsco region'],['maps','Historic maps']])photoCategory.add(new Option(t,v));tools.append(photoSearch,photoCategory);archiveGrid=document.createElement('div');archiveGrid.className='photo-grid';morePhotos=document.createElement('button');morePhotos.onclick=()=>{photoLimit+=48;paintPhotos()};lb.append(desc,archiveStatus,tools,archiveGrid,morePhotos);photoSearch.oninput=()=>paintPhotos(true);photoCategory.onchange=()=>paintPhotos(true);renderedKeys.clear();photoLimit=48;updateArchiveStatus();collectArchive()}
+$('#archiveBtn').onclick=archive;
+map.on('click',()=>{if(document.activeElement===$('#search'))$('#search').blur();hideSuggestions()});
+setDate();status();resolveCurated();loadAddresses();loadPOI();</script></body></html>
